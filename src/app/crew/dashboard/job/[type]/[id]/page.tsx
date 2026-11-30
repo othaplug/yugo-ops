@@ -99,6 +99,22 @@ function isValidNavCoord(lat: unknown, lng: unknown): lat is number {
   );
 }
 
+/** Best-effort city from a Canadian address: drop a trailing province/postal
+ *  segment ("ON", "ON L5G 2X4") and take the last remaining comma segment. */
+function cityFromAddress(addr?: string | null): string | null {
+  if (!addr) return null;
+  let segs = addr
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (segs.length === 0) return null;
+  const last = segs[segs.length - 1];
+  if (/^[A-Z]{2}\b/.test(last) || /\d[A-Za-z]\d/.test(last)) {
+    segs = segs.slice(0, -1);
+  }
+  return segs.length ? segs[segs.length - 1] : null;
+}
+
 /** Opens nav when crew lands from sidebar/mobile with ?nav=1 (must be under Suspense). */
 function OpenNavFromQuery({
   setNavOpen,
@@ -2954,6 +2970,8 @@ export default function CrewJobPage({
           fuelPriceCadPerLitre={job.fuelPriceCadPerLitre ?? null}
           moveCode={job.jobId}
           clientName={job.clientName}
+          crewLeadName={job.viewerCrewMemberName ?? null}
+          destinationCity={cityFromAddress(navDestination.address)}
           onExit={() => setNavOpen(false)}
           onArrived={handleNavigationArrived}
           onAutoAdvanced={fetchSession}

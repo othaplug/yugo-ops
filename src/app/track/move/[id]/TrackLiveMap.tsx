@@ -366,6 +366,22 @@ export default function TrackLiveMap({
     ? "Your crew"
     : crew?.name || "Your Crew";
 
+  // Status pill copy: friendly, sentence case. The drive-to-destination stages
+  // read as "On the way to your new home"; everything else falls back to the
+  // existing stage label, lower-cased after the first letter.
+  const rawStageLabel =
+    CREW_STATUS_TO_LABEL[liveStage || ""] ||
+    toTitleCase(liveStage || "") ||
+    "Live";
+  const pillLabel = [
+    "en_route_to_destination",
+    "en_route",
+    "on_route",
+  ].includes(liveStage || "")
+    ? "On the way to your new home"
+    : rawStageLabel.charAt(0).toUpperCase() +
+      rawStageLabel.slice(1).toLowerCase();
+
   /** Public main line if API omits a value */
   const fallbackPhoneRaw =
     process.env.NEXT_PUBLIC_YUGO_PHONE || "+16473704525";
@@ -544,22 +560,31 @@ export default function TrackLiveMap({
 
             {!hasActiveTracking && (
               <div
-                className="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none px-4 text-center bg-[#FFFBF7]/95"
+                className="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none px-4 text-center bg-[#0E1512]/45"
                 aria-hidden="true"
               >
-                <span
-                  className="text-[13px] font-semibold"
-                  style={{ color: FOREST }}
-                >
+                <span className="text-[13px] font-semibold text-[#F5F0E8]">
                   Live map paused
                 </span>
-                <span
-                  className="text-[12px] mt-1 max-w-[240px] leading-snug"
-                  style={{
-                    color: TEXT_MUTED_ON_LIGHT,
-                  }}
-                >
+                <span className="text-[12px] mt-1 max-w-[240px] leading-snug text-[#F5F0E8]/75">
                   Turns on automatically when your crew is en route.
+                </span>
+              </div>
+            )}
+
+            {/* Active, but no GPS fix yet (location denied or a highway dead
+                zone): say so instead of leaving an empty map or a default pin. */}
+            {hasActiveTracking && !crewLoc && (
+              <div
+                className="absolute inset-x-0 top-3 z-20 flex justify-center px-4 pointer-events-none"
+                aria-live="polite"
+              >
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5C1A33]/25 bg-[#F9EDE4] px-3 py-1.5 text-[12px] font-semibold text-[#5C1A33] shadow-sm">
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#5C1A33] opacity-60" />
+                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#5C1A33]" />
+                  </span>
+                  Waiting for the team&apos;s location
                 </span>
               </div>
             )}
@@ -679,14 +704,12 @@ export default function TrackLiveMap({
                           {crew.members.length} movers
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/15 text-[#22C55E]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F9EDE4] text-[#5C1A33]">
                         <span className="relative flex h-1 w-1">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75" />
                           <span className="relative inline-flex rounded-full h-1 w-1 bg-[#22C55E]" />
                         </span>
-                        {CREW_STATUS_TO_LABEL[liveStage || ""] ||
-                          toTitleCase(liveStage || "") ||
-                          "Live"}
+                        {pillLabel}
                       </span>
                     </div>
                   </div>

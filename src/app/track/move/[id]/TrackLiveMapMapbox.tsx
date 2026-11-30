@@ -337,8 +337,8 @@ export function TrackLiveMapMapbox({
 }) {
   const routeColor = isEstate ? ROUTE_ESTATE : ROUTE_GOLD;
   const accentPin = isEstate ? ROUTE_ESTATE : YUGO_GOLD;
-  /** Client track shell is light (`data-theme="light"`); keep basemap readable on cream UI. */
-  const mapBasemapStyle = "mapbox://styles/mapbox/light-v11";
+  /** Match the OPS Dispatch live map (dark basemap) so crew + client tracking read the same. */
+  const mapBasemapStyle = "mapbox://styles/mapbox/dark-v11";
   const hasPosition = crew != null;
   const animatedCrew = useAnimatedPosition(
     crew ? { lat: crew.current_lat, lng: crew.current_lng } : null,

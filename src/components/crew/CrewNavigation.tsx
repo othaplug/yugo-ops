@@ -909,6 +909,8 @@ export function CrewNavigation({
   fuelPriceCadPerLitre,
   moveCode,
   clientName,
+  crewLeadName,
+  destinationCity,
   onExit,
   onArrived,
   onAutoAdvanced,
@@ -925,6 +927,10 @@ export function CrewNavigation({
   moveCode?: string | null;
   /** Client name for the persistent job-context chip. */
   clientName?: string | null;
+  /** Crew lead first name for the job-context chip (hidden when absent). */
+  crewLeadName?: string | null;
+  /** Destination city for the job-context chip (hidden when absent). */
+  destinationCity?: string | null;
   onExit: () => void;
   onArrived: () => void;
   onAutoAdvanced?: () => void;
@@ -1018,7 +1024,8 @@ export function CrewNavigation({
       ? fuelPriceCadPerLitre
       : undefined;
 
-  const mapStyle = "mapbox://styles/mapbox/light-v11";
+  // Match the OPS Dispatch live map (dark basemap) so crew nav + client tracking share one look.
+  const mapStyle = "mapbox://styles/mapbox/dark-v11";
 
   // Voice guidance defaults to ON for every navigation session. We
   // deliberately do NOT restore the previous muted state from localStorage
@@ -1825,17 +1832,39 @@ export function CrewNavigation({
            dispatch can ask "where are you on MV-####?" without crew exiting
            the nav screen to check. Renders nothing if neither field is set
            (e.g. preview/demo without job context). */}
-        {(moveCode || clientName) && (
-          <div className="flex items-center gap-2 px-4 pt-3 -mb-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5C1A33]/8 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5C1A33]">
-              {moveCode ?? "Job"}
-              {clientName ? (
-                <>
-                  <span aria-hidden className="text-[#5C1A33]/40">·</span>
-                  <span className="normal-case tracking-normal">{clientName}</span>
-                </>
-              ) : null}
-            </span>
+        {(moveCode || clientName || crewLeadName || destinationCity) && (
+          <div className="flex flex-col gap-1 px-4 pt-3 -mb-1">
+            {(moveCode || clientName) && (
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#5C1A33]/8 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5C1A33]">
+                {moveCode ?? "Job"}
+                {clientName ? (
+                  <>
+                    <span aria-hidden className="text-[#5C1A33]/40">·</span>
+                    <span className="normal-case tracking-normal">{clientName}</span>
+                  </>
+                ) : null}
+              </span>
+            )}
+            {(crewLeadName || destinationCity) && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-600">
+                {crewLeadName ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#2C3E2D] text-[9px] font-bold text-white">
+                      {crewLeadName.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <span className="font-semibold text-[#1A1816]">{crewLeadName}</span>
+                  </span>
+                ) : null}
+                {crewLeadName && destinationCity ? (
+                  <span aria-hidden className="text-neutral-400">·</span>
+                ) : null}
+                {destinationCity ? (
+                  <span>
+                    To <span className="font-semibold text-[#1A1816]">{destinationCity}</span>
+                  </span>
+                ) : null}
+              </div>
+            )}
           </div>
         )}
         <div className="flex flex-wrap items-end justify-between gap-3 px-4 pb-3 pt-4">

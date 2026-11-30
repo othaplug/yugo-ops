@@ -27,6 +27,10 @@ export default function CrewNavPreviewClient() {
         destination={SAMPLE_DEST}
         sessionId="ui-preview"
         jobType="delivery"
+        moveCode="MV-SAMPLE"
+        clientName="Sample Client"
+        crewLeadName="Marcus"
+        destinationCity="Toronto"
         onExit={() => setNavOpen(false)}
         onArrived={() => setNavOpen(false)}
       />
