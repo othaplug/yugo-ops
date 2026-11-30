@@ -69,11 +69,17 @@ export async function GET(
             .select("status, last_location, checkpoints, is_active")
             .eq("job_id", entityId)
             .eq("job_type", jobType)
+            // Prefer the ACTIVE session: a stale completed session from an
+            // earlier project day (pack/load) must not win over the live one.
+            .order("is_active", { ascending: false })
             .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle();
 
-          if (session) {
+          // Only stream status/location from an ACTIVE session. A left-over
+          // completed session (prior day) would otherwise push status
+          // "completed" and make the client mark an in-progress move as done.
+          if (session && session.is_active) {
             const cpStr = JSON.stringify(session.checkpoints || []);
             const locStr = JSON.stringify(session.last_location || {});
             if (cpStr !== lastCheckpoints) {
