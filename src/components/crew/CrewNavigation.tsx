@@ -49,11 +49,14 @@ const HAS_MAPBOX =
 const REROUTE_DEVIATION_M = 55;
 const REROUTE_MIN_INTERVAL_MS = 5000;
 const ARRIVAL_RADIUS_M = 100;
-/** Cap interpolated ETAs — avoids absurd UI when geometry or scale glitches. */
-const MAX_SANE_ETA_SEC = 8 * 3600;
+/** Cap interpolated ETAs — avoids absurd UI when geometry or scale glitches.
+ *  Sized for cross-province / cross-country moves (e.g. Oakville -> Saint John
+ *  is ~16 h); a real glitch is far larger and still rejected. */
+const MAX_SANE_ETA_SEC = 96 * 3600;
 const MIN_ROUTE_DIST_FOR_ETA_SCALE_M = 50;
-/** Above this, remaining-distance UI is unreliable (bad GPS / dest); show "—" and omit posted distance. */
-const MAX_DISPLAY_REMAIN_M = 500_000;
+/** Above this, remaining-distance UI is unreliable (bad GPS / dest); show "—" and omit posted distance.
+ *  8,000 km covers any Canadian long-distance drive while still catching bad coords. */
+const MAX_DISPLAY_REMAIN_M = 8_000_000;
 const ETA_JUMP_SOFTEN_SEC = 120;
 const ETA_LARGE_JUMP_SEC = 300;
 const POST_MIN_MS = 1100;
