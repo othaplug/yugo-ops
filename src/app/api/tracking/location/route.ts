@@ -284,6 +284,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Session not found" }, { status: 404 });
   }
 
+  // Paused for the night: swallow GPS posts so the client shows a static
+  // "paused here" pin instead of a drifting/idle truck. Resume clears it.
+  if (session.status === "paused") {
+    return NextResponse.json({ ok: true, paused: true });
+  }
+
   // Idle detection (no movement for 10+ min)
   const prevLoc = session.last_location as { lat?: number; lng?: number } | null;
   const prevUpdatedAt = session.updated_at ? new Date(session.updated_at).getTime() : 0;

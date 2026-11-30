@@ -228,9 +228,12 @@ export async function GET(req: NextRequest) {
   }
 
   // Only auto-close sessions that haven't had ANY update in 12 hours (true inactivity, not job completion).
+  // Never auto-close a session the crew paused for the night — it must survive
+  // the overnight gap and resume the next day.
   const now = Date.now();
   const staleIds = (sessions || [])
     .filter((s) => {
+      if (s.status === "paused") return false;
       if (!s.updated_at) return true;
       return now - new Date(s.updated_at).getTime() > STALE_MS;
     })

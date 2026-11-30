@@ -110,6 +110,7 @@ export default function TrackLiveMap({
   const [liveStage, setLiveStage] = useState<string | null>(null);
   const [lastLocationAt, setLastLocationAt] = useState<string | null>(null);
   const [hasActiveTracking, setHasActiveTracking] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [etaMinutes, setEtaMinutes] = useState<number | null>(null);
   const [isNavigating, setIsNavigating] = useState(false);
   const [navEtaSeconds, setNavEtaSeconds] = useState<number | null>(null);
@@ -155,6 +156,7 @@ export default function TrackLiveMap({
       if (data.crew) setCrewLoc(data.crew);
       else setCrewLoc(null);
       setLiveStage(data.liveStage ?? null);
+      setPaused(!!data.paused);
       setLastLocationAt(data.lastLocationAt ?? null);
       setHasActiveTracking(!!data.hasActiveTracking);
       onLiveStageChange?.(data.liveStage ?? null);
@@ -382,6 +384,9 @@ export default function TrackLiveMap({
 
   const showPlaceholder = !loading && !hasActiveTracking;
   const canShowMap = !loading && (hasActiveTracking || !!pickup || !!dropoff);
+  // Crew paused overnight: keep the last-known pin but render it as a static
+  // "paused here" marker and show a resting-overnight note (no live arrow/ETA).
+  const isPaused = paused || liveStage === "paused";
 
   return (
     <div className="space-y-4">
@@ -517,14 +522,17 @@ export default function TrackLiveMap({
                   liveStage={hasActiveTracking ? liveStage : null}
                   clientLat={hasActiveTracking ? clientLat : null}
                   clientLng={hasActiveTracking ? clientLng : null}
-                  speed={hasActiveTracking ? crewSpeed : null}
+                  speed={hasActiveTracking && !isPaused ? crewSpeed : null}
                   lastLocationAt={hasActiveTracking ? lastLocationAt : null}
                   resizeSignal={mapResizeSignal}
-                  isNavigating={hasActiveTracking && isNavigating}
-                  etaOverlayMinutes={hasActiveTracking ? displayEta : null}
-                  distanceRemainingM={
-                    hasActiveTracking ? navDistanceRemainingM : null
+                  isNavigating={hasActiveTracking && isNavigating && !isPaused}
+                  etaOverlayMinutes={
+                    hasActiveTracking && !isPaused ? displayEta : null
                   }
+                  distanceRemainingM={
+                    hasActiveTracking && !isPaused ? navDistanceRemainingM : null
+                  }
+                  isPaused={isPaused}
                   isEstate={isEstate}
                 />
               ) : (
@@ -566,6 +574,19 @@ export default function TrackLiveMap({
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#5C1A33]" />
                   </span>
                   Waiting for the team&apos;s location
+                </span>
+              </div>
+            )}
+
+            {/* Crew resting overnight on a long-distance drive. */}
+            {hasActiveTracking && isPaused && (
+              <div
+                className="absolute inset-x-0 top-3 z-20 flex justify-center px-4 pointer-events-none"
+                aria-live="polite"
+              >
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5C1A33]/25 bg-[#F9EDE4] px-3 py-1.5 text-[12px] font-semibold text-[#5C1A33] shadow-sm">
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#5C1A33]" />
+                  Resting overnight · resumes in the morning
                 </span>
               </div>
             )}
@@ -699,7 +720,11 @@ export default function TrackLiveMap({
                   }}
                 >
                   {/* ETA + last update */}
-                  {(displayEta != null || lastLocationAt) && (
+                  {isPaused ? (
+                    <div className="flex items-center gap-2 pt-3 text-[12px] font-semibold text-[#5C1A33]">
+                      Resting overnight · resumes in the morning
+                    </div>
+                  ) : (displayEta != null || lastLocationAt) && (
                     <div className="flex items-center gap-4 pt-3 text-[12px] text-[#454545]">
                       {displayEta != null && (
                         <span className="font-semibold text-[var(--tx)]">

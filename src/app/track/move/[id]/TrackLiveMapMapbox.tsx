@@ -315,6 +315,7 @@ export function TrackLiveMapMapbox({
   isNavigating = false,
   etaOverlayMinutes = null,
   distanceRemainingM = null,
+  isPaused = false,
   isEstate = false,
 }: {
   mapboxAccessToken: string;
@@ -332,6 +333,8 @@ export function TrackLiveMapMapbox({
   isNavigating?: boolean;
   etaOverlayMinutes?: number | null;
   distanceRemainingM?: number | null;
+  /** Crew paused overnight: render the last-known pin as a static "paused" marker. */
+  isPaused?: boolean;
   /** Estate tier: route/marker accent only; basemap follows app light mode (light Mapbox style on client track). */
   isEstate?: boolean;
 }) {
@@ -351,7 +354,7 @@ export function TrackLiveMapMapbox({
   // a dot on the horizon.
   const [followMode, setFollowMode] = useState(true);
   const isLiveStageActive = liveStage !== "completed" && liveStage !== "delivered";
-  const shouldFollow = followMode && hasPosition && isLiveStageActive;
+  const shouldFollow = followMode && hasPosition && isLiveStageActive && !isPaused;
 
   // Last known location freshness
   const isLocationStale = lastLocationAt
@@ -613,8 +616,27 @@ export function TrackLiveMapMapbox({
         </Marker>
       )}
 
+      {/* Crew paused overnight: static "paused here" pin (no arrow / no pulse). */}
+      {hasPosition && animatedCrew && isPaused && (
+        <Marker
+          longitude={animatedCrew.lng}
+          latitude={animatedCrew.lat}
+          anchor="bottom"
+        >
+          <div className="flex flex-col items-center" aria-label="Crew paused overnight">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#5C1A33] shadow-lg">
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+                <rect x="6" y="5" width="4" height="14" rx="1" fill="#FFFFFF" />
+                <rect x="14" y="5" width="4" height="14" rx="1" fill="#FFFFFF" />
+              </svg>
+            </div>
+            <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[6px] border-t-[#5C1A33] -mt-0.5" />
+          </div>
+        </Marker>
+      )}
+
       {/* Crew, directional arrow rotated to heading */}
-      {hasPosition && animatedCrew && (
+      {hasPosition && animatedCrew && !isPaused && (
         <Marker
           longitude={animatedCrew.lng}
           latitude={animatedCrew.lat}

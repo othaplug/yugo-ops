@@ -111,6 +111,10 @@ export async function GET(
       lastLocationAt = loc.timestamp || null;
     }
 
+    // Crew paused for the night: keep the last-known pin but tell the client to
+    // render the "resting overnight" state instead of a live-moving truck.
+    const paused = !!ts?.is_active && ts?.status === "paused";
+
     if (isTerminalMoveStatus(move.status as string | undefined)) {
       liveStage = "completed";
     }
@@ -245,6 +249,7 @@ export async function GET(
         dropoff,
         extra_stops: validExtraStops,
         liveStage,
+        paused,
         lastLocationAt,
         etaMinutes: etaMinutes ?? null,
         eta_current_minutes: move?.eta_current_minutes ?? null,

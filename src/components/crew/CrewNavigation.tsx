@@ -18,6 +18,7 @@ import {
   List,
   MapPin,
   Minus,
+  Moon,
   NavigationArrow,
   Plus,
   SignIn,
@@ -914,6 +915,9 @@ export function CrewNavigation({
   clientName,
   crewLeadName,
   destinationCity,
+  paused,
+  pauseBusy,
+  onPauseToggle,
   onExit,
   onArrived,
   onAutoAdvanced,
@@ -934,6 +938,12 @@ export function CrewNavigation({
   crewLeadName?: string | null;
   /** Destination city for the job-context chip (hidden when absent). */
   destinationCity?: string | null;
+  /** Overnight pause state: true while tracking is paused for the night. */
+  paused?: boolean;
+  /** True while a pause/resume request is in flight. */
+  pauseBusy?: boolean;
+  /** Toggle overnight pause / resume (hidden when not provided). */
+  onPauseToggle?: () => void;
   onExit: () => void;
   onArrived: () => void;
   onAutoAdvanced?: () => void;
@@ -1831,6 +1841,15 @@ export function CrewNavigation({
       </div>
 
       <div className="shrink-0 rounded-t-[1.35rem] bg-white text-[#1A1816] shadow-[0_-10px_40px_rgba(0,0,0,0.18)]">
+        {paused && (
+          <div className="flex items-center gap-2 rounded-t-[1.35rem] bg-[#5C1A33] px-4 py-2.5 text-white">
+            <Moon size={16} weight="fill" aria-hidden className="shrink-0" />
+            <p className="text-[12px] font-semibold leading-snug">
+              Paused for the night. Tap Resume when you set off to continue
+              tracking.
+            </p>
+          </div>
+        )}
         {/* Persistent job-context chip — always visible during navigation so
            dispatch can ask "where are you on MV-####?" without crew exiting
            the nav screen to check. Renders nothing if neither field is set
@@ -1888,6 +1907,29 @@ export function CrewNavigation({
             >
               <ArrowsSplit size={24} weight="bold" aria-hidden />
             </button>
+            {onPauseToggle &&
+              (paused ? (
+                <button
+                  type="button"
+                  onClick={onPauseToggle}
+                  disabled={pauseBusy}
+                  className="rounded-xl bg-[#5C1A33] px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#4a1529] disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5C1A33]/50"
+                  aria-label="Resume drive"
+                >
+                  {pauseBusy ? "…" : "Resume"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onPauseToggle}
+                  disabled={pauseBusy}
+                  className="flex h-12 w-12 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 text-[#5C1A33] hover:bg-neutral-200/90 disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5C1A33]/40"
+                  aria-label="Pause tracking for the night"
+                  title="Pause for the night"
+                >
+                  <Moon size={22} weight="fill" aria-hidden />
+                </button>
+              ))}
             {/* At <500 m the primary CTA is constructive ("I've Arrived").
                Above that, the only way to leave is a small confirm-gated
                text button — never a red full-weight button while moving. */}

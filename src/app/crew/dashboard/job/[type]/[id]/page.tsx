@@ -21,6 +21,7 @@ import {
   Check,
   Toolbox,
   ListChecks,
+  Moon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -446,6 +447,7 @@ export default function CrewJobPage({
   } | null>(null);
   const [changeRequestSubmitted, setChangeRequestSubmitted] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [pauseBusy, setPauseBusy] = useState(false);
   const [equipmentCheckPending, setEquipmentCheckPending] = useState(false);
   const { setImmersiveNav } = useCrewImmersiveNav();
 
@@ -634,6 +636,26 @@ export default function CrewJobPage({
       setSession(null);
     }
   }, [id, jobType]);
+
+  // Overnight pause / resume: stop live tracking at the hotel, continue the
+  // next day. Keeps the session active so the move stays in progress.
+  const togglePause = useCallback(async () => {
+    if (!job || pauseBusy) return;
+    const next = session?.status === "paused" ? "resume" : "pause";
+    setPauseBusy(true);
+    try {
+      await fetch("/api/crew/tracking/pause", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: job.id, jobType, action: next }),
+      });
+      await fetchSession();
+    } catch {
+      /* non-fatal; crew can retry */
+    } finally {
+      setPauseBusy(false);
+    }
+  }, [job, jobType, pauseBusy, session?.status, fetchSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2183,6 +2205,50 @@ export default function CrewJobPage({
             </p>
           )}
 
+          {/* Overnight pause / resume — long-distance drives stop at a hotel
+              and continue the next day without ending the job. */}
+          {session?.isActive &&
+            !isCompleted &&
+            (session?.status === "paused" ? (
+              <div className="rounded-2xl border border-[var(--yu3-wine)]/25 bg-[var(--yu3-wine)]/[0.06] p-4 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <Moon
+                    size={16}
+                    color="#5C1A33"
+                    weight="fill"
+                    className="shrink-0 mt-0.5"
+                  />
+                  <div>
+                    <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--yu3-wine)] [font-family:var(--font-body)]">
+                      Tracking paused for the night
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--yu3-ink-muted)] [font-family:var(--font-body)]">
+                      Live tracking is off. Tap resume in the morning to
+                      continue the drive.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void togglePause()}
+                  disabled={pauseBusy}
+                  className="crew-premium-cta inline-flex w-full min-h-[52px] items-center justify-center py-3 font-bold text-[11px] uppercase tracking-[0.1em] text-[#fffbf7] active:scale-[0.99] [font-family:var(--font-body)] leading-none disabled:opacity-70"
+                >
+                  {pauseBusy ? "Resuming…" : "Resume drive"}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void togglePause()}
+                disabled={pauseBusy}
+                className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[var(--yu3-wine)]/30 bg-transparent py-3 font-semibold text-[11px] uppercase tracking-[0.1em] text-[var(--yu3-wine)] active:scale-[0.99] [font-family:var(--font-body)] leading-none disabled:opacity-70"
+              >
+                <Moon size={15} aria-hidden />
+                {pauseBusy ? "Pausing…" : "Pause for the night"}
+              </button>
+            ))}
+
           {/* Timeline — vertical track, Yugo type, checks for completed steps */}
           <div>
             <div className="flex items-center justify-between border-b border-[var(--yu3-line-subtle)] pb-3">
@@ -2972,6 +3038,9 @@ export default function CrewJobPage({
           clientName={job.clientName}
           crewLeadName={job.viewerCrewMemberName ?? null}
           destinationCity={cityFromAddress(navDestination.address)}
+          paused={session?.status === "paused"}
+          pauseBusy={pauseBusy}
+          onPauseToggle={() => void togglePause()}
           onExit={() => setNavOpen(false)}
           onArrived={handleNavigationArrived}
           onAutoAdvanced={fetchSession}
