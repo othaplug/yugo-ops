@@ -3,8 +3,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { createClient } from "@/lib/supabase/client";
-import { CREW_STATUS_TO_LABEL } from "@/lib/move-status";
-import { toTitleCase } from "@/lib/format-text";
 import {
   ChatCircle,
   CornersIn,
@@ -366,21 +364,6 @@ export default function TrackLiveMap({
     ? "Your crew"
     : crew?.name || "Your Crew";
 
-  // Status pill copy: friendly, sentence case. The drive-to-destination stages
-  // read as "On the way to your new home"; everything else falls back to the
-  // existing stage label, lower-cased after the first letter.
-  const rawStageLabel =
-    CREW_STATUS_TO_LABEL[liveStage || ""] ||
-    toTitleCase(liveStage || "") ||
-    "Live";
-  const pillLabel = [
-    "en_route_to_destination",
-    "en_route",
-    "on_route",
-  ].includes(liveStage || "")
-    ? "On the way to your new home"
-    : rawStageLabel.charAt(0).toUpperCase() +
-      rawStageLabel.slice(1).toLowerCase();
 
   /** Public main line if API omits a value */
   const fallbackPhoneRaw =
@@ -683,19 +666,8 @@ export default function TrackLiveMap({
 
                 {/* Compact row (always visible) */}
                 <div className="flex items-center gap-2.5 px-3 pb-2.5">
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold text-white shrink-0"
-                    style={{
-                      background: "linear-gradient(135deg, #2C3E2D, #3d5a40)",
-                    }}
-                  >
-                    {(maskCrewIdentity ? "Y" : (crew?.name || "Y"))
-                      .replace("Team ", "")
-                      .slice(0, 1)
-                      .toUpperCase()}
-                  </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-[14px] font-bold text-[#1A1A1A] truncate">
                         {displayCrewTitle}
                       </span>
@@ -704,13 +676,6 @@ export default function TrackLiveMap({
                           {crew.members.length} movers
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F9EDE4] text-[#5C1A33]">
-                        <span className="relative flex h-1 w-1">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75" />
-                          <span className="relative inline-flex rounded-full h-1 w-1 bg-[#22C55E]" />
-                        </span>
-                        {pillLabel}
-                      </span>
                     </div>
                   </div>
                   <a
