@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ChatCircle,
   CornersIn,
   CornersOut,
   NavigationArrow,
@@ -377,7 +376,6 @@ export default function TrackLiveMap({
 
   const coordinatorTelHref = `tel:${officeLineRaw.replace(/[^\d+]/g, "")}`;
   const crewCallTelHref = `tel:${crewLineRaw.replace(/[^\d+]/g, "")}`;
-  const coordinatorSmsHref = `sms:${officeLineRaw.replace(/[^\d+]/g, "")}`;
 
   const trackPremiumBtn =
     "rounded-none text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.12em] leading-none transition-colors";
@@ -756,7 +754,7 @@ export default function TrackLiveMap({
                     </p>
                   )}
 
-                  {/* Call + Text buttons */}
+                  {/* Call crew button */}
                   <div className="flex gap-2 pt-1">
                     <a
                       href={crewCallTelHref}
@@ -765,18 +763,6 @@ export default function TrackLiveMap({
                     >
                       <Phone size={14} className="text-current shrink-0" />
                       Call crew
-                    </a>
-                    <a
-                      href={coordinatorSmsHref}
-                      className={`flex-1 flex items-center justify-center gap-2 py-2.5 ${trackPremiumBtn} bg-white text-[#5C1A33] border-2 border-[#5C1A33] hover:bg-[#5C1A33]/6`}
-                      aria-label="Text coordinator"
-                    >
-                      <ChatCircle
-                        size={14}
-                        className="text-current shrink-0"
-                        aria-hidden
-                      />
-                      Text
                     </a>
                   </div>
                 </div>
