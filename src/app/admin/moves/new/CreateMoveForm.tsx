@@ -878,15 +878,6 @@ export default function CreateMoveForm({
           return;
         }
       }
-      if (moveType === "white_glove") {
-        if (!whiteGloveItemRows.some((r) => r.description.trim())) {
-          toast(
-            "Add at least one delivery item with a description.",
-            "x",
-          );
-          return;
-        }
-      }
       if (moveType === "specialty") {
         if (!spProjectType) {
           toast("Project type is required", "x");
@@ -920,6 +911,13 @@ export default function CreateMoveForm({
       if (moveType === "residential" && !moveSize) {
         toast("Move size is required for residential moves", "x");
         return;
+      }
+      if (moveType === "white_glove") {
+        // The White Glove items editor lives on this step, so validate here.
+        if (!whiteGloveItemRows.some((r) => r.description.trim())) {
+          toast("Add at least one delivery item with a description.", "x");
+          return;
+        }
       }
       if (!estCrewSize || Number(estCrewSize) < 1) {
         toast("Estimated crew size is required", "x");
