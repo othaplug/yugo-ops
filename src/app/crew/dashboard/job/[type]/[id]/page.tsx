@@ -27,6 +27,7 @@ import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { formatTime } from "@/lib/client-timezone";
 import { formatPlatformDisplay } from "@/lib/date-format";
+import { workedMsFromSession } from "@/lib/tracking/paused-duration";
 import {
   getNextStatus,
   getCrewCheckpointDisplayLabel,
@@ -772,12 +773,26 @@ export default function CrewJobPage({
       setElapsedMs(0);
       return;
     }
+    // Worked time excludes paused intervals; while paused it stays frozen.
     const tick = () =>
-      setElapsedMs(Date.now() - new Date(session.startedAt!).getTime());
+      setElapsedMs(
+        workedMsFromSession(
+          session.startedAt,
+          null,
+          session.checkpoints,
+          Date.now(),
+        ),
+      );
     tick();
+    if (session.status === "paused") return; // frozen while paused
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [session?.startedAt, session?.isActive]);
+  }, [
+    session?.startedAt,
+    session?.isActive,
+    session?.status,
+    session?.checkpoints,
+  ]);
 
   const { recheckPermission } = useCrewPersistentTracking({
     sessionId: session?.id,
@@ -1351,8 +1366,11 @@ export default function CrewJobPage({
             <span className="text-[11px] font-bold text-[var(--yu3-ink)] tabular-nums [font-family:var(--font-body)]">
               {formatElapsed(
                 isCompleted && session?.completedAt && session?.startedAt
-                  ? new Date(session.completedAt).getTime() -
-                      new Date(session.startedAt).getTime()
+                  ? workedMsFromSession(
+                      session.startedAt,
+                      session.completedAt,
+                      session.checkpoints,
+                    )
                   : elapsedMs,
               )}
             </span>

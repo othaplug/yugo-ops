@@ -44,6 +44,9 @@ export async function GET(req: NextRequest) {
     .from("tracking_sessions")
     .select("id, job_id, job_type, started_at, updated_at")
     .eq("is_active", true)
+    // A crew-paused session (overnight / between tasks) is intentionally idle
+    // and must NOT be auto-completed — it waits for the crew to resume.
+    .neq("status", "paused")
     .lt("updated_at", cutoffIso)
     .limit(500);
 

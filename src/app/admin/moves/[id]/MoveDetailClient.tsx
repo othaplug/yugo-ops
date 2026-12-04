@@ -763,13 +763,20 @@ export default function MoveDetailClient({
     startedAt: string | null;
     completedAt: string | null;
     isActive: boolean;
+    paused?: boolean;
+    workedMs?: number;
+    ticking?: boolean;
   } | null>(null);
+  const [jobDurationAnchor, setJobDurationAnchor] = useState(0);
   const [jobDurationElapsed, setJobDurationElapsed] = useState(0);
 
   useEffect(() => {
     fetch(`/api/admin/moves/${move.id}/tracking-duration`)
       .then((r) => r.json())
-      .then((d) => setJobDuration(d))
+      .then((d) => {
+        setJobDuration(d);
+        setJobDurationAnchor(Date.now());
+      })
       .catch(() => {});
   }, [move.id]);
 
@@ -862,34 +869,30 @@ export default function MoveDetailClient({
       setJobDurationElapsed(0);
       return;
     }
-    const start = new Date(jobDuration.startedAt).getTime();
-    const end = jobDuration.completedAt
-      ? new Date(jobDuration.completedAt).getTime()
-      : Date.now();
-    const tick = () =>
-      setJobDurationElapsed(
-        Math.max(
-          0,
-          (jobDuration.completedAt
-            ? new Date(jobDuration.completedAt).getTime()
-            : Date.now()) - start,
-        ),
-      );
-    tick();
-    if (!jobDuration.completedAt) {
-      const id = setInterval(tick, 1000);
-      return () => clearInterval(id);
+    // Worked time from the server already EXCLUDES paused intervals. While the
+    // job is actively running we keep ticking from that snapshot; when it is
+    // completed or paused, the worked total is frozen.
+    const base = jobDuration.workedMs ?? 0;
+    if (!jobDuration.ticking) {
+      setJobDurationElapsed(base);
+      return;
     }
-  }, [jobDuration?.startedAt, jobDuration?.completedAt]);
+    const tick = () =>
+      setJobDurationElapsed(base + Math.max(0, Date.now() - jobDurationAnchor));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [
+    jobDuration?.startedAt,
+    jobDuration?.completedAt,
+    jobDuration?.ticking,
+    jobDuration?.workedMs,
+    jobDurationAnchor,
+  ]);
 
   const jobDurationStr = jobDuration?.startedAt
     ? (() => {
-        const ms =
-          jobDurationElapsed ||
-          (jobDuration.completedAt
-            ? new Date(jobDuration.completedAt).getTime() -
-              new Date(jobDuration.startedAt).getTime()
-            : Date.now() - new Date(jobDuration.startedAt).getTime());
+        const ms = jobDurationElapsed || jobDuration.workedMs || 0;
         const fullMin = Math.max(0, Math.floor(ms / 60000));
         return formatMinutesAsHhMm(fullMin);
       })()
