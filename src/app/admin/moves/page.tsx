@@ -3,6 +3,7 @@ import { pickLatestTrackingSession, resolveAdminMoveListDisplayStatus } from "@/
 import { moveIdsWithOpenProjectDay } from "@/lib/move-projects/active-day";
 import AllMovesV3Client from "./AllMovesV3Client";
 import { calculateMoveProfitability } from "@/lib/finance/calculateProfit";
+import { sessionJobDurationMinutes } from "@/lib/crew/session-job-duration-minutes";
 
 export const metadata = { title: "Moves" };
 export const dynamic = "force-dynamic";
@@ -100,7 +101,7 @@ export default async function AllMovesPage() {
   if (moveIdList.length > 0) {
     const { data: sessionRows } = await db
       .from("tracking_sessions")
-      .select("job_id, status, created_at, updated_at, started_at, completed_at")
+      .select("job_id, status, created_at, updated_at, started_at, completed_at, checkpoints")
       .eq("job_type", "move")
       .in("job_id", moveIdList);
     const byJob = new Map<string, typeof sessionRows>();
@@ -120,16 +121,14 @@ export default async function AllMovesPage() {
           created_at: String((best as { created_at?: string }).created_at || ""),
           updated_at: String((best as { updated_at?: string }).updated_at || ""),
         };
-        // Compute tracked hours from the best session (mirrors profitability API logic)
-        const b = best as { started_at?: string; completed_at?: string; created_at?: string; updated_at?: string; status?: string };
-        const startRaw = b.started_at || b.created_at;
-        const endRaw = b.completed_at || (String(b.status || "") === "completed" ? b.updated_at : null);
-        if (startRaw && endRaw) {
-          const startMs = new Date(startRaw).getTime();
-          const endMs = new Date(endRaw).getTime();
-          const h = Math.round(((endMs - startMs) / 3_600_000) * 100) / 100;
-          if (h > 0) sessionHoursMap[jid] = h;
-        }
+        // Tracked hours via the shared, pause/day-aware duration (same function
+        // the profitability route uses) so an overnight pause or multi-day gap
+        // never inflates labour cost / margin. A naive completed-started here
+        // once showed a paused job as 24.5h (MV-30512) -> -86% margin.
+        const mins = sessionJobDurationMinutes(
+          best as Parameters<typeof sessionJobDurationMinutes>[0],
+        );
+        if (mins > 0) sessionHoursMap[jid] = Math.round((mins / 60) * 100) / 100;
       }
     }
   }

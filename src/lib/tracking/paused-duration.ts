@@ -24,10 +24,13 @@ function cpTime(c: CheckpointLike): number {
   return Number.isFinite(t) ? t : NaN;
 }
 
-/** Total paused milliseconds across the session. An open pause runs to `endMs`. */
-export function pausedMsFromCheckpoints(checkpoints: unknown, endMs: number): number {
-  if (!Array.isArray(checkpoints)) return 0;
-  let paused = 0;
+/** Paused intervals [startMs, endMs] from the checkpoints. An open pause runs to `endMs`. */
+export function pausedIntervals(
+  checkpoints: unknown,
+  endMs: number,
+): [number, number][] {
+  if (!Array.isArray(checkpoints)) return [];
+  const intervals: [number, number][] = [];
   let pauseStart: number | null = null;
   for (const raw of checkpoints) {
     const c = raw as CheckpointLike;
@@ -38,11 +41,18 @@ export function pausedMsFromCheckpoints(checkpoints: unknown, endMs: number): nu
       if (pauseStart == null) pauseStart = t;
     } else if (pauseStart != null) {
       // any non-paused checkpoint (normally "resumed") closes the interval
-      paused += Math.max(0, t - pauseStart);
+      if (t > pauseStart) intervals.push([pauseStart, t]);
       pauseStart = null;
     }
   }
-  if (pauseStart != null) paused += Math.max(0, endMs - pauseStart);
+  if (pauseStart != null && endMs > pauseStart) intervals.push([pauseStart, endMs]);
+  return intervals;
+}
+
+/** Total paused milliseconds across the session. An open pause runs to `endMs`. */
+export function pausedMsFromCheckpoints(checkpoints: unknown, endMs: number): number {
+  let paused = 0;
+  for (const [a, b] of pausedIntervals(checkpoints, endMs)) paused += Math.max(0, b - a);
   return paused;
 }
 

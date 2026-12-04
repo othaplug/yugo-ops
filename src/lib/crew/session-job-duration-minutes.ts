@@ -1,4 +1,5 @@
 import { getAppTimezone, ymdPartsInTimeZone } from "@/lib/business-timezone"
+import { pausedIntervals } from "@/lib/tracking/paused-duration"
 
 /**
  * Wall-clock *worked* duration for a tracking session, in minutes.
@@ -34,16 +35,17 @@ export const sessionJobDurationMinutes = (
   const cps = Array.isArray(session.checkpoints) ? session.checkpoints : []
   let maxCpMs = 0
   for (const c of cps) {
-    if (c && typeof c === "object" && "timestamp" in c) {
-      const raw = (c as { timestamp?: string }).timestamp
-      if (raw) {
-        const ms = new Date(raw).getTime()
-        if (Number.isFinite(ms)) {
-          times.push(ms)
-          maxCpMs = Math.max(maxCpMs, ms)
-        }
-      }
-    }
+    if (!c || typeof c !== "object") continue
+    // Stage checkpoints use `timestamp`; pause/resume markers use `at`. Both are
+    // real events on the day's timeline, so both widen the day's worked span.
+    const raw =
+      (c as { timestamp?: string }).timestamp ?? (c as { at?: string }).at
+    if (!raw) continue
+    const ms = new Date(raw).getTime()
+    if (!Number.isFinite(ms)) continue
+    times.push(ms)
+    // Only real stage checkpoints resolve the session end — not a pause/resume.
+    if ("timestamp" in (c as object)) maxCpMs = Math.max(maxCpMs, ms)
   }
 
   const status = (session.status || "").toLowerCase()
@@ -82,7 +84,19 @@ export const sessionJobDurationMinutes = (
     }
   }
 
+  // Subtract crew-paused time that falls inside a counted day span, so an
+  // explicit pause (e.g. overnight at a hotel, or a break mid-day) never counts
+  // as worked. Overnight gaps BETWEEN days are already excluded by bucketing;
+  // clipping each pause to each day avoids double-subtracting those.
+  const pauses = pausedIntervals(cps, endMs)
   let totalMs = 0
-  for (const { min, max } of byDay.values()) totalMs += max - min
+  for (const { min, max } of byDay.values()) {
+    let span = max - min
+    for (const [p0, p1] of pauses) {
+      const overlap = Math.min(max, p1) - Math.max(min, p0)
+      if (overlap > 0) span -= overlap
+    }
+    totalMs += Math.max(0, span)
+  }
   return Math.max(0, Math.round(totalMs / 60_000))
 }
