@@ -45,6 +45,23 @@ export function serviceCategory(
   return "residential"
 }
 
+/**
+ * Infer a deal's broad category from its HubSpot deal NAME, for legacy / hand-made
+ * deals that have no `service_type` property stored. Deal names follow a fixed
+ * convention (see the file header): B2B deals are prefixed "[B2B]", PM deals
+ * "[PM]", and residential deals have no prefix (they lead with the client name).
+ * Used by the duplicate guard so an unrelated "[B2B]" deal no longer blocks a
+ * residential/specialty quote's send-time deal creation.
+ */
+export function inferDealCategoryFromName(
+  dealName: string | null | undefined,
+): ServiceCategory {
+  const n = String(dealName || "").trim().toLowerCase()
+  if (n.startsWith("[b2b]")) return "b2b"
+  if (n.startsWith("[pm]")) return "pm"
+  return "residential"
+}
+
 /** Extract the city segment from a full address string. */
 function extractCity(address: string | null | undefined): string {
   if (!address) return ""

@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveHubSpotStageInternalId } from "@/lib/hubspot/resolve-hubspot-stage-id";
-import { serviceCategory, type ServiceCategory } from "@/lib/hubspot/deal-name";
+import {
+  serviceCategory,
+  inferDealCategoryFromName,
+  type ServiceCategory,
+} from "@/lib/hubspot/deal-name";
 
 const HS_CONTACTS_SEARCH = "https://api.hubapi.com/crm/v3/objects/contacts/search";
 
@@ -97,14 +101,18 @@ export async function findExistingOpenDealForContactEmail(
       if (Number.isFinite(createdMs) && createdMs < cutoffMs) continue;
     }
 
-    // Skip deals with a mismatched service category (B2B vs residential)
+    // Skip deals with a mismatched service category (B2B vs PM vs residential).
+    // Prefer the deal's stored service_type; for legacy / hand-made deals that
+    // have none, fall back to inferring the category from the deal name's
+    // [B2B]/[PM] prefix convention. This stops an unrelated "[B2B]" deal from
+    // blocking a residential/specialty quote's send-time auto-create (the
+    // THERMEA case) while keeping dedup strong for same-category deals.
     if (opts?.serviceTypeCat) {
       const dealSt = String(deal.properties?.service_type ?? "").trim();
-      // Only enforce category when the deal has a service_type stored
-      if (dealSt) {
-        const dealCat = serviceCategory(dealSt)
-        if (dealCat !== opts.serviceTypeCat) continue;
-      }
+      const dealCat = dealSt
+        ? serviceCategory(dealSt)
+        : inferDealCategoryFromName(deal.properties?.dealname);
+      if (dealCat !== opts.serviceTypeCat) continue;
     }
 
     return {
