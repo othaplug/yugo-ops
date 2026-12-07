@@ -7,6 +7,8 @@ import {
   LABOUR_DEPOSIT_PCT,
   EVENT_DEPOSIT_PCT,
   EVENT_FULL_PAYMENT_UNDER,
+  SPECIALTY_DEPOSIT_PCT,
+  SPECIALTY_FULL_PAYMENT_UNDER,
 } from "@/lib/quotes/residential-deposit";
 
 export { ONTARIO_HST_RATE as TAX_RATE } from "@/lib/format-currency";
@@ -458,13 +460,13 @@ export function addDays(d: Date, n: number) {
  */
 export const FULL_PAYMENT_AT_BOOKING_SERVICES = new Set<string>([
   "white_glove",
-  "specialty",
   "single_item",
-  // NOTE: `event` is intentionally NOT here. Per operator directive (2026-07),
-  // B2B events take a deposit + balance like Estate/Priority (25% / $500 min,
-  // see eventDeposit in the generate route), NOT full payment at booking.
-  // Classifying events as full-payment made the payment gate reject the 25%
-  // deposit the event quote page shows, breaking event bookings.
+  // NOTE: `event` and `specialty` are intentionally NOT here. Both take a
+  // threshold deposit (full ≤ $2,500 tax-incl, else a percentage with the
+  // balance due 48h before service — see eventDeposit / specialtyDeposit in
+  // the generate route), NOT full payment at booking. Classifying them as
+  // full-payment makes the payment gate reject the deposit the quote page
+  // shows, breaking those bookings.
   "b2b_delivery",
   "b2b_oneoff",
   "bin_rental",
@@ -558,9 +560,16 @@ export function calculateDeposit(
       return total <= EVENT_FULL_PAYMENT_UNDER
         ? total
         : Math.round(total * EVENT_DEPOSIT_PCT);
+    case "specialty":
+      // Specialty mirrors the event threshold model: computed authoritatively
+      // by specialtyDeposit() in the generate route and stored on
+      // quote.deposit_amount. This fallback matches it: full at/under $2,500
+      // tax-incl, else a 50% deposit with the balance due 48h before service.
+      return total <= SPECIALTY_FULL_PAYMENT_UNDER
+        ? total
+        : Math.round(total * SPECIALTY_DEPOSIT_PCT);
     case "single_item":
     case "white_glove":
-    case "specialty":
     case "bin_rental":
     case "b2b_oneoff":
     case "b2b_delivery":

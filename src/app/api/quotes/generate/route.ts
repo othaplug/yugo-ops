@@ -8,6 +8,8 @@ import {
   LABOUR_DEPOSIT_PCT,
   EVENT_DEPOSIT_PCT,
   EVENT_FULL_PAYMENT_UNDER,
+  SPECIALTY_DEPOSIT_PCT,
+  SPECIALTY_FULL_PAYMENT_UNDER,
 } from "@/lib/quotes/residential-deposit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/api-auth";
@@ -1207,6 +1209,45 @@ function eventDeposit(
   const step = Math.max(1, cfgNum(config, "event_deposit_round", 25));
   const dep = Math.round((preTax * pct) / 100 / step) * step;
   return Math.min(inclusive, Math.max(step, dep));
+}
+
+/**
+ * Specialty deposit — mirrors the event threshold model (operator-confirmed
+ * 2026-12-07). `amount` is the PRE-TAX total. Returns the amount collected at
+ * booking: full for short-notice (<4 days) and for tax-inclusive totals at or
+ * under SPECIALTY_FULL_PAYMENT_UNDER, otherwise a SPECIALTY_DEPOSIT_PCT deposit
+ * of the tax-inclusive total with the balance due 48h before service. Computed
+ * on the tax-inclusive total so it matches calculateDeposit() in quote-shared
+ * (which the client page and the server payment gate both use) exactly.
+ */
+function specialtyDeposit(
+  amount: number,
+  config: Map<string, string>,
+  moveDate?: string | null,
+): number {
+  const preTax = Math.round(amount);
+  if (preTax <= 0) return 0;
+  const taxRate = cfgNum(config, "tax_rate", TAX_RATE_FALLBACK);
+  const inclusive = preTax + Math.round(preTax * taxRate); // full grand total
+
+  // Short-notice: booked <4 days out pays in full (48h balance window can't be met).
+  if (moveDate) {
+    const target = new Date(`${String(moveDate).trim().slice(0, 10)}T00:00:00`);
+    if (!Number.isNaN(target.getTime())) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const daysOut = Math.floor(
+        (target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000),
+      );
+      if (daysOut < 4) return inclusive;
+    }
+  }
+
+  // At/under the threshold (tax-inclusive total the client pays) → full.
+  if (inclusive <= SPECIALTY_FULL_PAYMENT_UNDER) return inclusive;
+
+  // Above the threshold → percentage deposit of the tax-inclusive total.
+  return Math.min(inclusive, Math.round(inclusive * SPECIALTY_DEPOSIT_PCT));
 }
 
 
@@ -3508,7 +3549,9 @@ async function calcSpecialty(
   price += addonResult.total;
   const taxRate = cfgNum(config, "tax_rate", TAX_RATE_FALLBACK);
   const tax = Math.round(price * taxRate);
-  const deposit = price; // full payment at booking for specialty
+  // Specialty threshold deposit: full ≤ $2,500 tax-incl, else 50% with the
+  // balance due 48h before service (operator-confirmed 2026-12-07).
+  const deposit = specialtyDeposit(price, config, input.move_date);
 
   const spFeatures = await fetchTierFeatures(sb, "specialty", "custom");
   const specialtyIncludes = spFeatures.length > 0 ? spFeatures : [
@@ -6699,7 +6742,11 @@ async function handleQuoteGenerate(req: NextRequest): Promise<NextResponse> {
         return eventDeposit(preTax, config, moveDateForDep);
       }
       if (svcType === "specialty") {
-        return tot; // specialty is full payment at booking
+        // Specialty takes the threshold deposit (full ≤ $2,500 tax-incl, else
+        // 50% with the balance due 48h before service) — NOT full payment.
+        // `preTax` here is the grossed-up client pre-tax total, so specialtyDeposit
+        // lands on the same figure the client page and payment gate compute.
+        return specialtyDeposit(preTax, config, moveDateForDep);
       }
       if (svcType === "labour_only") {
         // Flat $150 deposit when booked 4+ days out (operator change

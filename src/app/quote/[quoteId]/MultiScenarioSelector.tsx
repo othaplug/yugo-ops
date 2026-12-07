@@ -152,8 +152,10 @@ export default function MultiScenarioSelector({
             // Service-policy guard: for full-payment-at-booking services,
             // ignore any stale sc.deposit_amount and force the full amount.
             // Prevents a scenario row written by an old flow (partial
-            // deposit) from displaying "Deposit $X" on a WG / specialty /
-            // single_item / b2b / bin_rental card. Same guarantee the
+            // deposit) from displaying "Deposit $X" on a WG /
+            // single_item / b2b / bin_rental card. (Specialty and event are
+            // threshold-deposit services, so they fall through to
+            // calculateDeposit below, not this full-pay branch.) Same guarantee the
             // client checkout memo has post-YG-30428 fix.
             const isFullPay = isFullPaymentAtBookingService(serviceType);
             const deposit = isFullPay

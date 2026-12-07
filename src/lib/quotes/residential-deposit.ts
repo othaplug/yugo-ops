@@ -35,20 +35,25 @@ export function residentialTierDeposit(tier: string, preTaxPrice: number): numbe
  * Deposit policy for the non-residential services (operator-confirmed
  * 2026-09-15). All are a flat percentage with NO minimum:
  *   Office (all tiers) 30%, Long distance 30%, Labour only 30%.
- * Event is a threshold policy: full payment at or below EVENT_FULL_PAYMENT_UNDER
- * (tax-inclusive total), otherwise EVENT_DEPOSIT_PCT.
+ * Event and Specialty are threshold policies: full payment at or below the
+ * service's *_FULL_PAYMENT_UNDER (tax-inclusive total), otherwise the service's
+ * *_DEPOSIT_PCT with the balance due 48h before service.
  * Full-payment-at-booking services (no deposit split): white glove, single item,
- * specialty, bin rental. B2B settles via its own invoice/one-off flow.
+ * bin rental. B2B settles via its own invoice/one-off flow.
  */
 export const OFFICE_DEPOSIT_PCT = 0.3;
 export const LONG_DISTANCE_DEPOSIT_PCT = 0.3;
 export const LABOUR_DEPOSIT_PCT = 0.3;
 export const EVENT_DEPOSIT_PCT = 0.3;
 export const EVENT_FULL_PAYMENT_UNDER = 2500; // tax-inclusive total
+// Specialty mirrors the event threshold model (operator-confirmed 2026-12-07):
+// full payment at/under $2,500 tax-incl, otherwise a 50% deposit with the
+// balance collected 48h before service.
+export const SPECIALTY_DEPOSIT_PCT = 0.5;
+export const SPECIALTY_FULL_PAYMENT_UNDER = 2500; // tax-inclusive total
 
 export const FULL_PAYMENT_AT_BOOKING = new Set([
   "white_glove",
   "single_item",
-  "specialty",
   "bin_rental",
 ]);
