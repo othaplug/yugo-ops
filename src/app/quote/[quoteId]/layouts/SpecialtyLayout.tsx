@@ -199,7 +199,7 @@ export default function SpecialtyLayout({ quote, onConfirm, confirmed, protectio
               <div>
                 <p className="text-[9px] font-bold tracking-[0.14em] uppercase text-[#5C5853]">Target Date</p>
                 <p className="text-[12px] font-medium" style={{ color: FOREST }}>
-                  {formatPlatformDisplay(new Date(quote.move_date + "T00:00:00"), {
+                  {formatPlatformDisplay(quote.move_date, {
                     month: "long",
                     day: "numeric",
                   })}

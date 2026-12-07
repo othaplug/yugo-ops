@@ -3588,6 +3588,17 @@ async function calcSpecialty(
       truck_surcharge: getTruckFeeSync(truckSp, config),
       specialty_building_requirements: input.specialty_building_requirements ?? [],
       specialty_access_difficulty: input.specialty_access_difficulty || null,
+      // Persist the coordinator's selected type / weight / notes / requirements
+      // so editing the quote round-trips them. Without these keys the edit
+      // prefill had nothing to read (the top-level specialty_type /
+      // specialty_weight_class columns stay null on generate), so re-opening a
+      // specialty quote silently blanked the Type and Estimated Weight fields.
+      // Store the raw selection (input.project_type), not the price-adjusted pt.
+      specialty_type: input.project_type || null,
+      specialty_weight_class: input.item_weight_class || null,
+      specialty_item_description: input.specialty_item_description || null,
+      specialty_notes: input.specialty_notes || null,
+      specialty_requirements: input.specialty_requirements ?? [],
     },
   };
 }

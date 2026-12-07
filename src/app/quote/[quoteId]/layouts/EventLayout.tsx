@@ -32,7 +32,7 @@ interface Props {
 
 function fmtShort(d: string | null | undefined): string {
   if (!d) return "TBD";
-  return formatPlatformDisplay(new Date(d + "T00:00:00"), {
+  return formatPlatformDisplay(d, {
     month: "short",
     day: "numeric",
   }, "TBD");

@@ -407,7 +407,7 @@ export function fmtPricePerLb(n: number) {
 
 export function fmtDate(d: string | null) {
   if (!d) return "-";
-  return formatPlatformDisplay(new Date(d + "T00:00:00"), {
+  return formatPlatformDisplay(d, {
     weekday: "long",
     month: "long",
     day: "numeric",

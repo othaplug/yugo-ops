@@ -4567,6 +4567,16 @@ export default function QuoteFormClient({
           }
         }
 
+        // Client-facing note. Lives in factors_applied.quote_notes and drives
+        // the "A note for you" block on the quote page (every service type).
+        // This was NOT restored on resume/edit, so re-saving an edited quote
+        // sent quote_notes: undefined and silently wiped the note the client
+        // had been shown. Restore it so an edit round-trips the note.
+        if (faStops) {
+          const qn = cStr(faStops.quote_notes);
+          if (qn) setQuoteNotes(qn);
+        }
+
         // Presentation mode is a top-level column and needs to hydrate
         // regardless of service, so the operator sees the same
         // comparison-vs-featured layout they picked before.

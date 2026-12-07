@@ -19,7 +19,7 @@ interface Props {
 
 function fmtLong(d: string | null | undefined): string {
   if (!d) return "To be confirmed";
-  return formatPlatformDisplay(new Date(d + "T00:00:00"), {
+  return formatPlatformDisplay(d, {
     weekday: "long",
     month: "long",
     day: "numeric",
