@@ -546,6 +546,17 @@ export default function QuotePageClient({
     return typeof floor === "number" ? floor : null;
   })();
   const tiers = quote.tiers as Record<string, TierData> | null;
+  // Lowest tier actually offered on this quote, for the "Your Move Includes"
+  // base list before the client picks a tier. Essential-suppressed quotes
+  // (4BR+, 5BR+, long distance) have no Essential, so fall back to Signature
+  // (then Estate) instead of surfacing a package the client was never offered.
+  const inclusionsBaseTier = tiers?.essential
+    ? "essential"
+    : tiers?.signature
+      ? "signature"
+      : tiers?.estate
+        ? "estate"
+        : "essential";
   // Office scope tiers (Essential/Signature/Priority). Flows through the SAME
   // tier-selection machinery as residential (selectedTier, basePrice, deposit),
   // but deposit stays a flat 30% and there is no residential premium shell.
@@ -2584,6 +2595,7 @@ export default function QuotePageClient({
                 ref={comparisonRef}
                 selectedTier={selectedTier}
                 isResidential={isResidential}
+                baseTierFallback={inclusionsBaseTier}
                 residentialTierFeatures={residentialTierFeatures}
                 truckPrimary={flooredTruckPrimary}
                 truckSecondary={quote.truck_secondary}
@@ -2609,6 +2621,7 @@ export default function QuotePageClient({
                   ref={comparisonRef}
                   selectedTier={selectedTier}
                   isResidential={isResidential}
+                  baseTierFallback={inclusionsBaseTier}
                   residentialTierFeatures={residentialTierFeatures}
                   truckPrimary={flooredTruckPrimary}
                   truckSecondary={quote.truck_secondary}
@@ -2660,6 +2673,7 @@ export default function QuotePageClient({
                   ref={comparisonRef}
                   selectedTier={selectedTier}
                   isResidential={isResidential}
+                  baseTierFallback={inclusionsBaseTier}
                   residentialTierFeatures={residentialTierFeatures}
                   truckPrimary={flooredTruckPrimary}
                   truckSecondary={quote.truck_secondary}
@@ -2681,6 +2695,7 @@ export default function QuotePageClient({
                 ref={comparisonRef}
                 selectedTier={selectedTier}
                 isResidential={isResidential}
+                baseTierFallback={inclusionsBaseTier}
                 residentialTierFeatures={residentialTierFeatures}
                 truckPrimary={flooredTruckPrimary}
                 truckSecondary={quote.truck_secondary}
@@ -2739,6 +2754,7 @@ export default function QuotePageClient({
                 ref={comparisonRef}
                 selectedTier={selectedTier}
                 isResidential={isResidential}
+                baseTierFallback={inclusionsBaseTier}
                 residentialTierFeatures={residentialTierFeatures}
                 truckPrimary={flooredTruckPrimary}
                 truckSecondary={quote.truck_secondary}
@@ -2770,6 +2786,7 @@ export default function QuotePageClient({
                 ref={comparisonRef}
                 selectedTier={selectedTier}
                 isResidential={isResidential}
+                baseTierFallback={inclusionsBaseTier}
                 residentialTierFeatures={residentialTierFeatures}
                 truckPrimary={flooredTruckPrimary}
                 truckSecondary={quote.truck_secondary}
@@ -2820,6 +2837,7 @@ export default function QuotePageClient({
                 ref={comparisonRef}
                 selectedTier={selectedTier}
                 isResidential={isResidential}
+                baseTierFallback={inclusionsBaseTier}
                 residentialTierFeatures={residentialTierFeatures}
                 truckPrimary={flooredTruckPrimary}
                 truckSecondary={quote.truck_secondary}
@@ -2883,6 +2901,7 @@ export default function QuotePageClient({
                   ref={comparisonRef}
                   selectedTier={selectedTier}
                   isResidential={isResidential}
+                  baseTierFallback={inclusionsBaseTier}
                   residentialTierFeatures={residentialTierFeatures}
                   truckPrimary={flooredTruckPrimary}
                   truckSecondary={quote.truck_secondary}
@@ -3876,6 +3895,13 @@ const InclusionsShowcase = React.forwardRef<
     whiteGloveKind?: "delivery" | "service";
     /** Assembly auto-detection: when explicitly false, suppress disassembly/reassembly row. */
     assemblyRequired?: boolean | null;
+    /**
+     * Tier whose inclusions the residential "Your Move Includes" shows before
+     * the client picks a tier. Defaults to "essential"; Essential-suppressed
+     * quotes (4BR+, 5BR+, long distance) pass the lowest offered tier so the
+     * base list never surfaces a package the client was never offered.
+     */
+    baseTierFallback?: string;
   }
 >(function InclusionsShowcase(
   {
@@ -3896,6 +3922,7 @@ const InclusionsShowcase = React.forwardRef<
     logisticsClientPreset = "standard",
     whiteGloveKind = "delivery",
     assemblyRequired = null,
+    baseTierFallback = "essential",
   },
   ref,
 ) {
@@ -3910,14 +3937,8 @@ const InclusionsShowcase = React.forwardRef<
   // long distance) have no Essential, so fall back to Signature (then Estate)
   // rather than a hardcoded "essential" that would surface inclusions for a
   // package the client was never offered.
-  const offeredTierKeys = (quote.tiers ?? {}) as Record<string, unknown>;
-  const lowestOfferedTier = offeredTierKeys.essential
-    ? "essential"
-    : offeredTierKeys.signature
-      ? "signature"
-      : "estate";
   const tier = (
-    isResidential ? (selectedTier ?? lowestOfferedTier) : "essential"
+    isResidential ? (selectedTier ?? baseTierFallback) : "essential"
   ) as string;
 
   const truckLabel = truckPrimary
