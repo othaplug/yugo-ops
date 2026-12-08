@@ -90,10 +90,30 @@ function fmtEmailDay(dateStr: string | null | undefined): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user, error: authError } = await requireStaff();
-    if (authError) return authError;
+    // Automated server-side callers (the scheduled-send cron) authenticate with
+    // the shared CRON_SECRET via x-internal-send-secret instead of a staff
+    // session, so a job can trigger the EXACT same send path with no logged-in
+    // user. Gated strictly on the secret; every downstream use of `user` is
+    // already null-safe, so an internal send simply omits the operator identity
+    // (coordinator name falls back to platform_config; audit logs userless).
+    const internalSecret = req.headers.get("x-internal-send-secret");
+    const isInternal =
+      !!process.env.CRON_SECRET &&
+      typeof internalSecret === "string" &&
+      internalSecret === process.env.CRON_SECRET;
 
-    const rl = rateLimit(`quote-send:${user!.id}`, 20, 60_000);
+    let user: Awaited<ReturnType<typeof requireStaff>>["user"] = null;
+    if (!isInternal) {
+      const { user: staffUser, error: authError } = await requireStaff();
+      if (authError) return authError;
+      user = staffUser;
+    }
+
+    const rl = rateLimit(
+      isInternal ? "quote-send:internal" : `quote-send:${user!.id}`,
+      20,
+      60_000,
+    );
     if (!rl.allowed) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
