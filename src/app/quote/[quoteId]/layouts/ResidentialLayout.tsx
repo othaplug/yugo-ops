@@ -546,11 +546,24 @@ export default function ResidentialLayout({
                           const truckRaw =
                             t.includes[0] ?? configFeatures?.[0]?.card ?? "";
                           const truck = tierCardTruckBullet(truckRaw);
-                          const bullets: string[] = [
+                          const rawBullets: string[] = [
                             truck,
                             canonicalCrewBullet,
                             ...configFeatures.slice(2).map((f) => f.card),
                           ].filter(Boolean);
+                          // When a tier upgrades to room-of-choice placement,
+                          // drop the superseded "entry point placement" base
+                          // line so the full (non-additive) card — used when
+                          // Essential is suppressed and Signature is the floor —
+                          // never lists both.
+                          const hasRoomOfChoice = rawBullets.some((b) =>
+                            /room-of-choice/i.test(b),
+                          );
+                          const bullets = hasRoomOfChoice
+                            ? rawBullets.filter(
+                                (b) => !/entry[\s-]?point placement/i.test(b),
+                              )
+                            : rawBullets;
                           return (
                             <div className="flex-1 min-h-0 flex flex-col mb-4">
                               <ul className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain space-y-2.5 pr-1 [scrollbar-gutter:stable]">
