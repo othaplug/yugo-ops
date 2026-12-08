@@ -2760,26 +2760,18 @@ export default function QuotePageClient({
               })()}
             </>
           ) : quote.service_type === "specialty" ? (
-            <>
-              <InclusionsShowcase
-                ref={comparisonRef}
-                selectedTier={selectedTier}
-                isResidential={isResidential}
-                baseTierFallback={inclusionsBaseTier}
-                residentialTierFeatures={residentialTierFeatures}
-                truckPrimary={flooredTruckPrimary}
-                truckSecondary={quote.truck_secondary}
-                crewSize={flooredCrewSize}
-                assemblyRequired={quote.assembly_override ?? quote.assembly_required}
-                truckPricingNote={truckBreakdownClientNote}
-              />
-              <SpecialtyLayout
-                quote={quoteForDisplay}
-                onConfirm={handleConfirm}
-                confirmed={confirmed}
-                protectionSlot={protectionSlotForLayout}
-              />
-            </>
+            /* SpecialtyLayout owns its own "Service Includes" grid (specialty
+               crew, handling equipment, custom crating, $5M cargo). The
+               residential InclusionsShowcase rendered the Essential template
+               here (16ft truck, "crew of 2", wrap 3 pieces, $0.60/lb) which is
+               wrong for a specialty haul, so it is intentionally not rendered,
+               mirroring the residential single-item path. */
+            <SpecialtyLayout
+              quote={quoteForDisplay}
+              onConfirm={handleConfirm}
+              confirmed={confirmed}
+              protectionSlot={protectionSlotForLayout}
+            />
           ) : quote.service_type === "b2b_oneoff" ||
             quote.service_type === "b2b_delivery" ? (
             <B2BOneOffLayout
