@@ -728,7 +728,12 @@ export default function ResidentialLayout({
           ? "grid-cols-1 max-w-md"
           : isEstateFeatured
             ? "grid-cols-1 max-w-2xl"
-            : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch max-w-6xl md:max-w-7xl lg:max-w-7xl xl:max-w-[84rem] px-2";
+            : heroTiers.length <= 2
+              // Essential-suppressed quotes (4BR+, 5BR+, long distance) show only
+              // Signature + Estate. Use a centered 2-column layout so the pair
+              // sits in the middle instead of hugging the left of a 3-col grid.
+              ? "grid-cols-1 md:grid-cols-2 gap-5 items-stretch max-w-4xl px-2"
+              : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch max-w-6xl md:max-w-7xl lg:max-w-7xl xl:max-w-[84rem] px-2";
         return (
           <>
             <div className={`grid ${heroGridCols} mx-auto min-w-0 ${!isEstateOnly && !isEstateFeatured ? "" : "gap-5"}`}>
