@@ -5759,12 +5759,14 @@ async function handleQuoteGenerate(req: NextRequest): Promise<NextResponse> {
   // client surface (page + email, which both render only present tiers) drops it.
   const isLdMove = svcType === "long_distance";
   // Essential is suppressed (only Signature + Estate offered) on long-distance
-  // moves AND on 5BR+ homes — a full estate-scale relocation is never an
-  // Essential-tier job. Headline, offered tiers, stored tiers, the client quote
-  // page and the email all follow from this single flag.
+  // moves AND on 4BR-and-up homes — a four-bedroom-plus household is never an
+  // Essential-tier job (lightest crew/protection, no packing), so Signature is
+  // the floor. Headline, offered tiers, stored tiers, the client quote page and
+  // the email all follow from this single flag.
+  const LARGE_HOME_SIZES = new Set(["4br", "4br_plus", "5br", "5br_plus"]);
   const isLargeHome =
     (svcType === "local_move" || svcType === "long_distance") &&
-    input.move_size === "5br_plus";
+    LARGE_HOME_SIZES.has(String(input.move_size ?? ""));
   const suppressEssential = isLdMove || isLargeHome;
   const headlineTierKey: "essential" | "signature" = suppressEssential ? "signature" : "essential";
   // Deposit is single-sourced for LD: 25% of each tier's FINAL price, applied as
