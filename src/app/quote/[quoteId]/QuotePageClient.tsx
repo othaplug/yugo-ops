@@ -229,6 +229,38 @@ function flooredTruckLabel(
   return `${base} + ${TRUCK_LUXURY[sec] ?? truckSecondary}`;
 }
 
+/**
+ * Default the size tier of a tiered add-on (packing, unpacking, materials kit)
+ * to the quote's move size, so toggling packing on a 4BR quote prices at the
+ * 4BR tier instead of silently defaulting to the cheapest (Studio) tier. The
+ * client can still change it in the dropdown. Matches by parsed size rank so it
+ * works across add-ons with 5 tiers (…4BR+) or 6 (…5+BR), and clamps a move
+ * size larger than the add-on's top tier to that top tier.
+ */
+function sizeRank(label: string | null | undefined): number {
+  const t = String(label ?? "").toLowerCase();
+  if (/studio|bachelor|partial/.test(t)) return 0;
+  const m = t.match(/(\d+)/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+function tierIndexForMoveSize(
+  tiers: { label?: string }[] | null | undefined,
+  moveSize: string | null | undefined,
+): number {
+  if (!Array.isArray(tiers) || tiers.length === 0) return 0;
+  const moveRank = sizeRank(moveSize);
+  let best = 0;
+  let bestRank = -1;
+  for (let i = 0; i < tiers.length; i++) {
+    const r = sizeRank(tiers[i]?.label);
+    if (r <= moveRank && r >= bestRank) {
+      bestRank = r;
+      best = i;
+    }
+  }
+  return best;
+}
+
 /** Client delivery / B2B, replaces residential "Your Move Includes" copy. */
 const LOGISTICS_INCLUSION_FEATURES: TierFeature[] = [
   {
@@ -1213,7 +1245,13 @@ export default function QuotePageClient({
         if (toggled) {
           next.delete(addon.id);
         } else {
-          const tierIndex = 0;
+          const tierIndex =
+            addon.price_type === "tiered"
+              ? tierIndexForMoveSize(
+                  addon.tiers as { label?: string }[] | null | undefined,
+                  quote.move_size,
+                )
+              : 0;
           const base: AddonSelection = {
             addon_id: addon.id,
             slug: addon.slug,
