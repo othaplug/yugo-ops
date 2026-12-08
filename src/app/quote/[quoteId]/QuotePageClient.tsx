@@ -3910,9 +3910,10 @@ const InclusionsShowcase = React.forwardRef<
   // long distance) have no Essential, so fall back to Signature (then Estate)
   // rather than a hardcoded "essential" that would surface inclusions for a
   // package the client was never offered.
-  const lowestOfferedTier = tiers.essential
+  const offeredTierKeys = (quote.tiers ?? {}) as Record<string, unknown>;
+  const lowestOfferedTier = offeredTierKeys.essential
     ? "essential"
-    : tiers.signature
+    : offeredTierKeys.signature
       ? "signature"
       : "estate";
   const tier = (
