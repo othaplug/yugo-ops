@@ -1,0 +1,29 @@
+#!/bin/sh
+# Pre-push typecheck guard.
+#
+# Every push to main auto-deploys to production (yugoplus.co) and a TypeScript
+# error fails the Vercel build, so a broken push takes prod's deploy pipeline
+# down until it's fixed. Block the push locally if types don't check.
+#
+# Note: do NOT wrap tsc in `timeout` — macOS has no `timeout` command, so it
+# returns 127 WITHOUT running tsc and silently "passes". Run the local binary
+# directly.
+#
+# Bypass intentionally with: git push --no-verify
+
+echo "pre-push: running typecheck (tsc --noEmit)..."
+
+if [ ! -x "./node_modules/.bin/tsc" ]; then
+  echo "pre-push: node_modules/.bin/tsc not found; run npm install. Push aborted."
+  exit 1
+fi
+
+if ! ./node_modules/.bin/tsc --noEmit; then
+  echo ""
+  echo "pre-push: typecheck FAILED. Push aborted."
+  echo "Fix the errors above, or bypass with: git push --no-verify"
+  exit 1
+fi
+
+echo "pre-push: typecheck passed."
+exit 0
