@@ -3867,8 +3867,18 @@ const InclusionsShowcase = React.forwardRef<
   const isWhiteGloveLogistics =
     variant === "logistics" && logisticsClientPreset === "white_glove";
 
+  // Before the client picks a tier, the base "Your Move Includes" shows the
+  // LOWEST offered tier's inclusions. Essential-suppressed quotes (4BR+, 5BR+,
+  // long distance) have no Essential, so fall back to Signature (then Estate)
+  // rather than a hardcoded "essential" that would surface inclusions for a
+  // package the client was never offered.
+  const lowestOfferedTier = tiers.essential
+    ? "essential"
+    : tiers.signature
+      ? "signature"
+      : "estate";
   const tier = (
-    isResidential ? (selectedTier ?? "essential") : "essential"
+    isResidential ? (selectedTier ?? lowestOfferedTier) : "essential"
   ) as string;
 
   const truckLabel = truckPrimary

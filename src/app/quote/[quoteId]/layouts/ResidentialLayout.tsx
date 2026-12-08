@@ -466,9 +466,16 @@ export default function ResidentialLayout({
                     {!isCollapsed &&
                       (() => {
                         const configFeatures = tierFeaturesConfig?.[tierKey];
+                        // Signature only reads as "Everything in Essential,
+                        // plus:" when an Essential card is actually on the page.
+                        // On Essential-suppressed quotes (4BR+, 5BR+, long
+                        // distance) Signature is the floor, so it must render a
+                        // full self-contained list, not a dangling reference to
+                        // a tier the client can't see.
+                        const hasEssential = tierExists("essential");
                         const useAdditive =
                           tierKey === "signature"
-                            ? useAdditiveTierCards.signature
+                            ? useAdditiveTierCards.signature && hasEssential
                             : tierKey === "estate"
                               ? useAdditiveTierCards.estate
                               : false;
