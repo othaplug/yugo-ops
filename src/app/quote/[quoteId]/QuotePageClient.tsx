@@ -947,10 +947,18 @@ export default function QuotePageClient({
   const paymentRef = useRef<HTMLElement>(null);
   const pageStartTime = useRef(Date.now());
 
+  // Engagement is CLIENT-ONLY: it records only when the visitor arrived via the
+  // emailed/texted link carrying the valid public_action_token. This drops
+  // internal QA opens, blind id enumeration, and any tokenless load, so the
+  // activity feed reflects the real client. The server re-checks the token too.
+  const isClientTokenView =
+    !!declineTokenFromUrl && declineTokenFromUrl === publicActionToken;
+
   const trackEngagement = useCallback(
     (event_type: string, event_data?: Record<string, unknown>) => {
       if (isAdminPreview) return;
       if (String(quote.status || "").toLowerCase() === "draft") return;
+      if (!isClientTokenView) return;
       const elapsed = Math.round((Date.now() - pageStartTime.current) / 1000);
       const device =
         typeof window !== "undefined" && window.innerWidth < 768
@@ -965,17 +973,19 @@ export default function QuotePageClient({
           event_data: event_data ?? {},
           session_duration_seconds: elapsed,
           device_type: device,
+          token: declineTokenFromUrl,
         }),
         keepalive: true,
       }).catch(() => {});
     },
-    [quote.quote_id, quote.status],
+    [quote.quote_id, quote.status, isAdminPreview, isClientTokenView, declineTokenFromUrl],
   );
 
   const trackEvent = useCallback(
     (event_type: string, metadata?: Record<string, unknown>) => {
       if (isAdminPreview) return;
       if (String(quote.status || "").toLowerCase() === "draft") return;
+      if (!isClientTokenView) return;
       fetch("/api/quotes/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -983,11 +993,12 @@ export default function QuotePageClient({
           quote_id: quote.quote_id,
           event_type,
           metadata,
+          token: declineTokenFromUrl,
         }),
         keepalive: true,
       }).catch(() => {});
     },
-    [quote.quote_id, quote.status],
+    [quote.quote_id, quote.status, isAdminPreview, isClientTokenView, declineTokenFromUrl],
   );
 
   // Track page view once on mount

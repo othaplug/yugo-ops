@@ -543,6 +543,11 @@ export async function POST(req: NextRequest) {
       firstName,
       serviceType,
       eventName: (factors.event_name as string) ?? null,
+      // Carry the public_action_token in the SMS link too (not just email), so a
+      // client who opens from the text message is recognized as the client and
+      // their engagement is tracked. Without it the SMS link was tokenless and
+      // the client-only engagement gate would drop those views.
+      quoteUrl,
     });
     if (!smsResult.ok) {
       console.warn("[quotes/send] quote SMS failed:", smsResult.skipped);

@@ -45,6 +45,7 @@ export async function POST(req: Request) {
       event_data,
       session_duration_seconds,
       device_type,
+      token,
     } = body as {
       quote_id?: string;
       event_type?: string;
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
       event_data?: Record<string, unknown>;
       session_duration_seconds?: number;
       device_type?: string;
+      token?: string;
     };
 
     if (!quote_id || !event_type) {
@@ -62,7 +64,7 @@ export async function POST(req: Request) {
 
     const { data: quoteRow } = await supabase
       .from("quotes")
-      .select("id, status")
+      .select("id, status, public_action_token")
       .eq("quote_id", quote_id)
       .maybeSingle();
 
@@ -73,6 +75,17 @@ export async function POST(req: Request) {
     // Draft opens are coordinator previews; do not log client engagement or legacy events.
     if (String(quoteRow.status || "").toLowerCase() === "draft") {
       return NextResponse.json({ ok: true });
+    }
+
+    // Engagement is CLIENT-ONLY. The emailed/texted link carries the quote's
+    // public_action_token; a genuine client view always presents it. Reject any
+    // request whose token is missing or wrong — this drops internal QA opens,
+    // blind id enumeration, and direct POSTs, so the activity feed, view counts
+    // and sent->viewed promotion reflect only the real client. (Client also
+    // gates emission; this is the authoritative server check.)
+    const expectedToken = (quoteRow.public_action_token || "").trim();
+    if (!expectedToken || typeof token !== "string" || token.trim() !== expectedToken) {
+      return NextResponse.json({ ok: true, skipped: "no_client_token" });
     }
 
     // Same idea for sent quotes: if the request carries a logged-in Yugo
