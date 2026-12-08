@@ -129,17 +129,17 @@ export default function MultiScenarioSelector({
             className="text-[11px] font-bold tracking-[0.2em] uppercase mt-7"
             style={{ color: "rgba(255,255,255,0.78)" }}
           >
-            Choose your moving date
+            Choose your option
           </p>
           <h1 className="font-hero text-[30px] md:text-[36px] leading-snug mt-1.5">
-            Select your scheduling option
+            Select the option that works for you
           </h1>
           <p
             className="text-[14px] leading-relaxed mt-3 max-w-md"
             style={{ color: "rgba(255,255,255,0.9)" }}
           >
             We&rsquo;ve put together a few options for your move. Each includes
-            the same white-glove service, choose the date that works best for you.
+            the same white-glove service, choose the one that works best for you.
           </p>
         </div>
       </div>
@@ -289,7 +289,7 @@ export default function MultiScenarioSelector({
           </button>
           <p className="text-[12px] text-center leading-relaxed" style={{ color: FOREST_MUTED }}>
             You&rsquo;ll review your contract and payment after selecting your
-            preferred date. Payment is taken in full no later than 48 hours
+            option. Payment is taken in full no later than 48 hours
             before your move.
           </p>
         </div>
