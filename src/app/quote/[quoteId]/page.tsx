@@ -229,8 +229,23 @@ export default async function QuotePage({
   ]);
 
   const contactEmail = contactResult?.data?.email ?? null;
+  // Per-quote add-on suppression: slugs the coordinator chose to hide on THIS
+  // quote (e.g. a service being confirmed outside the standard scope). Stored on
+  // factors_applied.excluded_addon_slugs so it travels with the quote and never
+  // touches the global catalog.
+  const quoteFactors = (quote as { factors_applied?: Record<string, unknown> | null })
+    .factors_applied ?? {};
+  const excludedAddonSlugs = new Set(
+    (Array.isArray(quoteFactors.excluded_addon_slugs)
+      ? (quoteFactors.excluded_addon_slugs as unknown[])
+      : []
+    )
+      .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+      .map((s) => s.trim().toLowerCase()),
+  );
   const applicableAddons = (addonsResult?.data ?? [])
     .filter((a) => a.applicable_service_types?.includes(quote.service_type))
+    .filter((a) => !excludedAddonSlugs.has(String(a.slug).toLowerCase()))
     // Secure storage is billed per week at a rate that scales with move size
     // (single-item moves use a flat rate).
     .map((a) => withStorageWeeklyPrice(a, quote.move_size, quote.service_type));
