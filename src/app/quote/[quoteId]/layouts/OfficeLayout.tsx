@@ -67,8 +67,8 @@ const TIER_LABEL: Record<string, string> = {
   priority: "Priority",
 };
 const TIER_TAGLINE: Record<string, string> = {
-  essential: "Your team packs. We move it properly.",
-  signature: "We handle your IT. Your team handles the boxes.",
+  essential: "Professionally wrapped, moved, and reassembled.",
+  signature: "We handle your IT and hardware.",
   priority: "We handle everything. Your team unlocks the door.",
 };
 

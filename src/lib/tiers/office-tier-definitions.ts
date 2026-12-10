@@ -89,9 +89,9 @@ export const OFFICE_TIER_DEFINITIONS: Record<OfficeTierKey, OfficeTierDefinition
   essential: {
     key: "essential",
     name: "Essential",
-    tagline: "Your team packs. We move it properly.",
+    tagline: "Professionally wrapped, moved, and reassembled.",
     clientDescription:
-      "Your team handles packing and unpacking. Yugo wraps, disassembles, transports, and reassembles every piece.",
+      "Yugo wraps, disassembles, transports, and reassembles every piece.",
     bestFor: "Budget-conscious teams that can handle their own boxing and setup.",
     recommended: false,
     ops: {
@@ -119,9 +119,9 @@ export const OFFICE_TIER_DEFINITIONS: Record<OfficeTierKey, OfficeTierDefinition
   signature: {
     key: "signature",
     name: "Signature",
-    tagline: "We handle your IT. Your team handles the boxes.",
+    tagline: "We handle your IT and hardware.",
     clientDescription:
-      "Yugo packs and protects all IT and hardware, wraps and moves every piece. Your team packs general boxes and unpacks at the new space.",
+      "Yugo packs and protects all IT and hardware, wraps and moves every piece.",
     bestFor: "Teams that want their technology handled by professionals.",
     recommended: true,
     ops: {

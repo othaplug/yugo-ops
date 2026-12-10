@@ -6295,7 +6295,11 @@ async function handleQuoteGenerate(req: NextRequest): Promise<NextResponse> {
   // the labour-estimate line, so the bullet could read "20ft" while
   // quote.truck_primary was 24ft/26ft — the exact contradiction a client caught.
   // Falls back to the allocator, then the labour line, only with no priced truck.
-  if (tiers) {
+  // Office tiers already carry a consistent "Professional crew of N and 1 truck"
+  // line from officeTierIncludes; running the residential truck-replacement below
+  // rewrites one tier's crew line into a standalone "16ft fully equipped truck"
+  // bullet, which then reads as if only that tier includes a truck. Skip office.
+  if (tiers && svcType !== "office_move") {
     const secondaryOverrideKey =
       (svcType === "local_move" || svcType === "long_distance") &&
       typeof input.truck_secondary === "string" &&

@@ -52,7 +52,6 @@ export function officeTierIncludes(
     return [
       ...move,
       ...OFFICE_STANDARDS,
-      "Your team packs and unpacks",
     ];
   }
 
@@ -62,7 +61,6 @@ export function officeTierIncludes(
       "Yugo packs and protects all IT and hardware (monitors, TVs, electronics)",
       "IT packing supplies included",
       ...OFFICE_STANDARDS,
-      "Your team packs general boxes and unpacks",
     ];
   }
 
