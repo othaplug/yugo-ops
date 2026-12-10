@@ -2208,25 +2208,13 @@ export default function QuoteFormClient({
     | "priority_featured"
     | "priority_only"
   >("comparison");
-  // Auto-snap presentation_mode when an office quote with Priority
-  // recommended still has a residential default. Operator picks
-  // service=office + leaves default rec = priority, presentation_mode
-  // stays 'comparison' (its global default), and the client quote
-  // page renders side-by-side instead of the Priority hero. This
-  // snaps the office default to 'priority_featured' on first arrival
-  // -- still respects an explicit operator selection because we only
-  // snap from the residential-shaped values.
-  useEffect(() => {
-    if (
-      serviceType === "office_move" &&
-      recommendedTier === "priority" &&
-      (presentationMode === "comparison" ||
-        presentationMode === "estate_featured" ||
-        presentationMode === "estate_only")
-    ) {
-      setPresentationMode("priority_featured");
-    }
-  }, [serviceType, recommendedTier, presentationMode]);
+  // Presentation mode default is always 'comparison' (Full comparison),
+  // for office + Priority quotes as well. A prior auto-snap effect forced
+  // office+priority to 'priority_featured', but because it keyed on
+  // presentationMode it re-fired on every manual selection and snapped
+  // 'comparison' straight back -- so Full comparison could never be
+  // chosen. Operators now pick the mode explicitly in the Client
+  // presentation card; nothing overrides that choice.
   // Per-tier price overrides. Distinct from the global quote_price_override
   // above — that one scales all three tiers proportionally; this map
   // replaces a specific tier's price with an absolute number (e.g. Estate
