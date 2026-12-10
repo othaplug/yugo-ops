@@ -37,6 +37,9 @@ interface TierData {
   tax: number;
   total: number;
   includes: string[];
+  /** Per-tier crew. Priority scales above the lighter tiers; falls back to the
+   *  quote-level office_crew for quotes generated before per-tier crew existed. */
+  crew?: number;
 }
 
 interface Props {
@@ -352,7 +355,7 @@ export default function OfficeLayout({
                     {perTierDays?.[key] != null && (
                       <p className="text-[10px] mt-0.5" style={{ color: th.muted }}>
                         {perTierDays[key]} day{perTierDays[key] === 1 ? "" : "s"}
-                        {crew ? ` · crew of ${crew}` : ""}
+                        {(t.crew ?? crew) ? ` · crew of ${t.crew ?? crew}` : ""}
                       </p>
                     )}
 
@@ -745,7 +748,14 @@ export default function OfficeLayout({
             <div>
               <Users className="w-5 h-5 mx-auto mb-1.5" style={{ color: iconPrimary }} />
               <p className="text-[13px] font-bold" style={{ color: bodyColor }}>
-                {crew ?? 4} crew
+                {(() => {
+                  // Show the crew for the tier the client is looking at (Priority
+                  // carries a larger crew than the lighter tiers), falling back to
+                  // the quote-level office_crew for pre-per-tier-crew quotes.
+                  const activeTier = (selectedTier ?? recommendedTier ?? "priority").toLowerCase();
+                  return tiers?.[activeTier]?.crew ?? crew ?? 4;
+                })()}{" "}
+                crew
               </p>
               <p className="text-[10px]" style={{ color: subtleColor }}>
                 Commercial team

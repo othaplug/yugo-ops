@@ -24,6 +24,9 @@ export interface OfficeTierResultShape {
   tax: number;
   total: number;
   includes: string[];
+  /** Per-tier crew (Priority scales above the lighter tiers). Surfaced so the
+   *  client card + crew summary show the right number per tier, not one flat value. */
+  crew: number;
 }
 
 export interface OfficeTierQuote {
@@ -65,6 +68,7 @@ export function buildOfficeTierQuote(
             total: price + Math.round(price * taxRate),
             deposit: Math.round(price * (depositPct / 100)),
             includes: officeTierIncludes(tier, { crew: tp.crew, trucks: tp.trucks }),
+            crew: tp.crew,
           }
         : {
             price: tp.price,
@@ -72,6 +76,7 @@ export function buildOfficeTierQuote(
             tax: tp.tax,
             total: tp.total,
             includes: officeTierIncludes(tier, { crew: tp.crew, trucks: tp.trucks }),
+            crew: tp.crew,
           };
   }
 

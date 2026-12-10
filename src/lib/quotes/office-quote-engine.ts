@@ -200,9 +200,15 @@ export function calcOfficeTiers(
   for (const tier of OFFICE_TIER_ORDER) {
     const def = OFFICE_TIER_DEFINITIONS[tier];
     const lt = labour.perTier[tier];
+    // Crew override is the base (Essential) crew; higher tiers keep their
+    // relative increment so Priority still reads as a bigger crew than the
+    // lighter tiers (e.g. override 2 -> Essential 2 / Signature 3 / Priority 4).
+    // Office pricing is man-hours based, so crew is display-only here.
+    const essentialMin = OFFICE_TIER_DEFINITIONS[OFFICE_TIER_ORDER[0]].ops.crewMinimum;
+    const tierCrewDelta = Math.max(0, def.ops.crewMinimum - essentialMin);
     const crew =
       ctx.crewOverride && ctx.crewOverride > 0
-        ? ctx.crewOverride
+        ? Math.max(1, ctx.crewOverride + tierCrewDelta) + accessExtraCrew
         : Math.max(labour.crew, def.ops.crewMinimum) + accessExtraCrew;
     const trucks = labour.trucks;
     const days = lt.days;
