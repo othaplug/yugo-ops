@@ -61,6 +61,12 @@ export interface OfficeQuoteContext {
   totalOriginSqft?: number | null;
   /** Selected-items / partial move → suppresses the $/sqft lower bound. */
   partialMove?: boolean;
+  /**
+   * Operator crew override. Office pricing is man-hours based (crew count is NOT
+   * a pricing input), so this changes only the displayed crew — every tier shows
+   * this exact number, bypassing the volume-derived crew and per-tier minimums.
+   */
+  crewOverride?: number;
 }
 
 export interface OfficeQuoteConfig {
@@ -194,7 +200,10 @@ export function calcOfficeTiers(
   for (const tier of OFFICE_TIER_ORDER) {
     const def = OFFICE_TIER_DEFINITIONS[tier];
     const lt = labour.perTier[tier];
-    const crew = Math.max(labour.crew, def.ops.crewMinimum) + accessExtraCrew;
+    const crew =
+      ctx.crewOverride && ctx.crewOverride > 0
+        ? ctx.crewOverride
+        : Math.max(labour.crew, def.ops.crewMinimum) + accessExtraCrew;
     const trucks = labour.trucks;
     const days = lt.days;
 
@@ -341,7 +350,8 @@ export function calcOfficeTiers(
     office_pricing_model: "inventory_scope_tiered",
     office_labour_calibration_version: labour.calibrationVersion,
     office_volume_score: labour.volumeScore,
-    office_crew: labour.crew,
+    office_crew:
+      ctx.crewOverride && ctx.crewOverride > 0 ? ctx.crewOverride : labour.crew,
     office_trucks: labour.trucks,
     /** Truck size ("16ft" small offices, "20ft" medium/large). Consumed
      *  by the generate route to stamp moves.truck_primary so the fleet

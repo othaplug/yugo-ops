@@ -5884,11 +5884,40 @@ async function handleQuoteGenerate(req: NextRequest): Promise<NextResponse> {
           distanceKm: distInfo?.distance_km ?? undefined,
           originAccess: input.office_origin_access ?? null,
           destAccess: input.office_dest_access ?? null,
+          crewOverride:
+            input.office_crew_size && input.office_crew_size > 0
+              ? input.office_crew_size
+              : undefined,
         },
         {},
         officeAddonByTier,
       );
       officeTiers = oq.tiers;
+      // Surface a labour estimate for office so the coordinator's "Labour
+      // Estimate" panel (and its crew-override control) renders in the form.
+      // Office pricing is man-hours based; crew is display-only, so this does
+      // not feed pricing. Crew = override when set, else the engine's signature
+      // crew. Hours come from the signature tier's day plan.
+      {
+        const offCrew = Number((oq.factors as Record<string, unknown>).office_crew) || 0;
+        const offTruck = String(
+          (oq.factors as Record<string, unknown>).office_truck_size ?? "16ft",
+        );
+        const offDays = Number(
+          ((oq.factors as Record<string, unknown>).office_per_tier_days as
+            | Record<string, number>
+            | undefined)?.signature ?? 1,
+        );
+        if (offCrew > 0) {
+          displayCrew = offCrew;
+          labour = {
+            crewSize: offCrew,
+            estimatedHours: offDays * 8,
+            hoursRange: offDays >= 1 ? `${offDays} day${offDays > 1 ? "s" : ""}` : `${offDays * 8}hr`,
+            truckSize: offTruck,
+          };
+        }
+      }
       // custom_price defaults to the recommended (Signature) tier for
       // back-compat with code paths that read a single headline price.
       // The client OfficeLayout now renders all three tiers from
@@ -6335,12 +6364,17 @@ async function handleQuoteGenerate(req: NextRequest): Promise<NextResponse> {
     }
   }
 
-  if (truckResult.primary && custom_price) {
+  // Office: custom_price IS officeTiers.signature (oq.recommended, same object
+  // reference), so mutating custom_price.includes here rewrites the Signature
+  // tier's crew line into a standalone "16ft fully equipped truck" bullet — which
+  // then reads as if only Signature includes a truck. Office tiers already carry
+  // a consistent "Professional crew of N and 1 truck" line, so skip this.
+  if (truckResult.primary && custom_price && svcType !== "office_move") {
     const truckLine = TRUCK_DISPLAY[truckResult.primary.vehicle_type] || truckResult.primary.display_name;
     const idx = custom_price.includes.findIndex((s: string) => s.toLowerCase().includes("truck") || s.toLowerCase().includes("sprinter") || s.toLowerCase().includes("transport"));
     if (idx >= 0) custom_price.includes[idx] = truckLine;
     else custom_price.includes.unshift(truckLine);
-  } else if (custom_price && fallbackTruckLine) {
+  } else if (custom_price && fallbackTruckLine && svcType !== "office_move") {
     const idx = custom_price.includes.findIndex((s: string) => s.toLowerCase().includes("truck") || s.toLowerCase().includes("sprinter") || s.toLowerCase().includes("transport"));
     if (idx >= 0) custom_price.includes[idx] = fallbackTruckLine;
     else custom_price.includes.unshift(fallbackTruckLine);
