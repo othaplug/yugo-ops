@@ -20,6 +20,7 @@ import {
 import { deliveryContactEmail } from "@/lib/calendar/delivery-contact";
 import { getFeatureConfig } from "@/lib/platform-settings";
 import { sendClientTrackingCheckpointSms } from "@/lib/notifications/client-tracking-sms";
+import { sendGuardedStageEmail } from "@/lib/notifications/stage-notification";
 import {
   getMoveClientRecipients,
   recipientsWithEmail,
@@ -769,45 +770,61 @@ export async function notifyOnCheckpoint(
 
     const emailFrom = await getEmailFrom();
     for (const to of toSendGeneric) {
-      try {
-        const isPmRecipient =
-          partnerIsPropertyManager &&
-          !!partnerEmail &&
-          to.toLowerCase() === partnerEmail.toLowerCase();
-        // PM completion email: PM-scoped template with no live tracking
-        // URL. PMs should never receive the customer-scoped GPS view —
-        // they're a building admin, not the customer.
-        if (isPmRecipient) {
-          const pmSubject = `Move complete | ${formatJobId(moveCode || jobId, jobType)}`;
-          const { partnerPropertyManagerMoveCompletedEmail } = await import(
-            "@/lib/email-templates"
-          );
-          const pmHtml = partnerPropertyManagerMoveCompletedEmail({
-            customerName: moveClientName || deliveryClientName || "Customer",
-            moveCode: moveCode || jobId,
-            fromAddress: moveFromAddress ?? null,
-            toAddress: moveToAddress ?? null,
-            completedAt: new Date().toISOString(),
-          });
+      // Dedup each stage email per {job, stage, recipient}: a single crew
+      // action that hits two notify paths (or a retried request) otherwise
+      // re-sends this email with no guard — the cause of the 6x "Your crew
+      // update" on MV-30500. One reservation per recipient; a failed send
+      // releases it so a genuine retry can still go out; a new stage is a new
+      // key and still sends. SMS has its own guard downstream.
+      await sendGuardedStageEmail(
+        admin,
+        {
+          jobType,
+          jobUuid: jobId,
+          status,
+          email: to,
+          event: "tracking_email",
+        },
+        async () => {
+          const isPmRecipient =
+            partnerIsPropertyManager &&
+            !!partnerEmail &&
+            to.toLowerCase() === partnerEmail.toLowerCase();
+          // PM completion email: PM-scoped template with no live tracking
+          // URL. PMs should never receive the customer-scoped GPS view —
+          // they're a building admin, not the customer.
+          if (isPmRecipient) {
+            const pmSubject = `Move complete | ${formatJobId(moveCode || jobId, jobType)}`;
+            const { partnerPropertyManagerMoveCompletedEmail } = await import(
+              "@/lib/email-templates"
+            );
+            const pmHtml = partnerPropertyManagerMoveCompletedEmail({
+              customerName: moveClientName || deliveryClientName || "Customer",
+              moveCode: moveCode || jobId,
+              fromAddress: moveFromAddress ?? null,
+              toAddress: moveToAddress ?? null,
+              completedAt: new Date().toISOString(),
+            });
+            await resend.emails.send({
+              from: emailFrom,
+              to,
+              subject: pmSubject,
+              html: pmHtml,
+              headers: { Precedence: "auto", "X-Auto-Response-Suppress": "All" },
+            });
+            return;
+          }
+          const useEstateSkin =
+            estateMove && jobType === "move" && to === clientEmail;
           await resend.emails.send({
             from: emailFrom,
             to,
-            subject: pmSubject,
-            html: pmHtml,
+            subject,
+            html: useEstateSkin ? htmlEstate : htmlPremium,
             headers: { Precedence: "auto", "X-Auto-Response-Suppress": "All" },
           });
-          continue;
-        }
-        const useEstateSkin =
-          estateMove && jobType === "move" && to === clientEmail;
-        await resend.emails.send({
-          from: emailFrom,
-          to,
-          subject,
-          html: useEstateSkin ? htmlEstate : htmlPremium,
-          headers: { Precedence: "auto", "X-Auto-Response-Suppress": "All" },
-        });
-      } catch {}
+        },
+      );
     }
   }
 

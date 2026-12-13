@@ -97,3 +97,118 @@ export async function finalizeStageNotification(
     /* best-effort */
   }
 }
+
+/**
+ * Delete a reservation outright. Used for EMAIL stage sends: when the send
+ * fails we remove the reservation entirely so a later retry can re-reserve and
+ * send. (Leaving a `failed` row would also free the partial unique index, but a
+ * clean delete keeps the ledger honest about what actually went out.)
+ */
+export async function releaseStageNotification(
+  admin: SupabaseClient,
+  id: string | null,
+): Promise<void> {
+  if (!id) return;
+  try {
+    await admin.from("notification_log").delete().eq("id", id);
+  } catch {
+    /* best-effort */
+  }
+}
+
+/**
+ * Email twin of {@link buildStageNotificationKey}. Keyed by the lowercased
+ * email (not phone) and carries an explicit `:email:` segment so an email
+ * reservation can never collide with the SMS key for the same {job, stage}.
+ */
+export function buildStageEmailKey(opts: {
+  jobType: "move" | "delivery";
+  jobUuid: string;
+  status: string;
+  email: string;
+}): string {
+  return `${opts.jobType}:${opts.jobUuid}:tracking:${opts.status}:email:${(opts.email || "").trim().toLowerCase()}`;
+}
+
+/**
+ * Reserve a stage EMAIL send. Mirrors reserveStageNotification but on the email
+ * channel. `reserved: false` → this {job, stage, email} already went out (or is
+ * in-flight); skip. `reserved: true, id != null` → send then finalize (success)
+ * or release (failure). `reserved: true, id == null` → reservation errored for a
+ * non-conflict reason; send unguarded so an infra hiccup never drops the email.
+ */
+export async function reserveStageEmail(
+  admin: SupabaseClient,
+  opts: {
+    jobType: "move" | "delivery";
+    jobUuid: string;
+    status: string;
+    email: string;
+    event: string;
+  },
+): Promise<ReserveOutcome> {
+  const key = buildStageEmailKey({
+    jobType: opts.jobType,
+    jobUuid: opts.jobUuid,
+    status: opts.status,
+    email: opts.email,
+  });
+  const { data, error } = await admin
+    .from("notification_log")
+    .insert({
+      channel: "email",
+      event: opts.event,
+      recipient_email: opts.email,
+      status: "pending",
+      job_id: opts.jobUuid,
+      job_type: opts.jobType,
+      notification_key: key,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    if ((error as { code?: string }).code === "23505") {
+      return { reserved: false, id: null };
+    }
+    console.warn("[stage-notify-email] reserve failed, will send unguarded:", error.message);
+    return { reserved: true, id: null };
+  }
+  return { reserved: true, id: data.id };
+}
+
+export type GuardedEmailOutcome = "sent" | "skipped" | "unguarded" | "failed";
+
+/**
+ * Run `send` exactly once per {job, stage, recipient email}:
+ *   - already claimed → skip (returns "skipped"), `send` never runs.
+ *   - reserved → run `send`; on success mark the row sent ("sent"), on failure
+ *     delete the reservation so a retry can send again ("failed").
+ *   - reservation errored (non-conflict) → run `send` unguarded ("unguarded").
+ * Never throws: a failed send is swallowed after the reservation is released,
+ * so a multi-recipient loop keeps going.
+ */
+export async function sendGuardedStageEmail(
+  admin: SupabaseClient,
+  opts: {
+    jobType: "move" | "delivery";
+    jobUuid: string;
+    status: string;
+    email: string;
+    event: string;
+  },
+  send: () => Promise<void>,
+): Promise<GuardedEmailOutcome> {
+  const res = await reserveStageEmail(admin, opts);
+  if (!res.reserved) return "skipped";
+  try {
+    await send();
+    if (res.id) {
+      await finalizeStageNotification(admin, res.id, true);
+      return "sent";
+    }
+    return "unguarded";
+  } catch {
+    if (res.id) await releaseStageNotification(admin, res.id);
+    return "failed";
+  }
+}

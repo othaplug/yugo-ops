@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:payments": "npx tsx scripts/test-payment-parity.ts",
+    "test:stage-email-dedup": "npx tsx scripts/test-stage-email-dedup.ts",
     "check:db": "node scripts/check-db-columns.mjs",
     "db:gen-types": "supabase gen types typescript --linked > src/lib/database.types.ts",
     "start": "next start",
