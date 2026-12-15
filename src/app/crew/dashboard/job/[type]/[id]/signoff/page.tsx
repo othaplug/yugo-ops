@@ -10,8 +10,10 @@ import {
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import PageContent from "@/app/admin/components/PageContent";
 import YugoLogo from "@/components/YugoLogo";
+import { DEFAULT_GOOGLE_BUSINESS_REVIEW_URL } from "@/lib/google-review-url";
 import { useCrewImmersiveNav } from "@/app/crew/components/CrewImmersiveNavContext";
 import { WINE } from "@/app/quote/[quoteId]/quote-shared";
 import JobPhotos from "../JobPhotos";
@@ -385,6 +387,14 @@ export default function ClientSignOffPage({
   const [noIssuesDuringMove, setNoIssuesDuringMove] = useState(false);
   const [noDamages, setNoDamages] = useState(false);
   const [walkthroughCompleted, setWalkthroughCompleted] = useState(false);
+  // "Review asked": the Team Lead shows the Google review QR after sign-off and
+  // marks it. QR link + marked-state come from the signoff GET; marking PATCHes.
+  const [googleReviewUrl, setGoogleReviewUrl] = useState<string>(
+    DEFAULT_GOOGLE_BUSINESS_REVIEW_URL,
+  );
+  const [reviewAsked, setReviewAsked] = useState(false);
+  const [showReviewQr, setShowReviewQr] = useState(false);
+  const [markingReviewAsked, setMarkingReviewAsked] = useState(false);
   const [crewConductedProfessionally, setCrewConductedProfessionally] =
     useState(false);
   const [furnitureReassembled, setFurnitureReassembled] = useState<
@@ -504,6 +514,9 @@ export default function ClientSignOffPage({
         if (signoffData?.signoffCompleted) setSignoffStickyClosed(true);
         if (signoffData?.partnerVertical)
           setPartnerVertical(signoffData.partnerVertical);
+        if (signoffData?.googleReviewUrl)
+          setGoogleReviewUrl(signoffData.googleReviewUrl);
+        if (signoffData?.reviewAsked) setReviewAsked(true);
         // Draft detection — surface the "resume in-progress signoff?"
         // banner only when the server has no row AND we have a local
         // draft. Once server confirms a row exists, the draft is
@@ -681,6 +694,7 @@ export default function ClientSignOffPage({
       noDamages,
       walkthroughCompleted,
       crewConductedProfessionally,
+      reviewAsked,
       furnitureReassembled:
         furnitureReassembled === null ? null : furnitureReassembled,
       itemsPlacedCorrectly,
@@ -778,6 +792,27 @@ export default function ClientSignOffPage({
       "Connection error. Your signature is saved on this device. Reconnect and tap Submit again.",
     );
     setSubmitting(false);
+  };
+
+  /**
+   * Record the Team Lead's "Review asked" tick (PATCH). Optimistic: flips the
+   * UI immediately and never blocks; a failed write just leaves it unmarked.
+   */
+  const markReviewAsked = async () => {
+    if (reviewAsked || markingReviewAsked) return;
+    setMarkingReviewAsked(true);
+    setReviewAsked(true);
+    try {
+      await fetch(`/api/crew/signoff/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobType, reviewAsked: true }),
+      });
+    } catch {
+      /* non-fatal: the rate metric tolerates a missed mark */
+    } finally {
+      setMarkingReviewAsked(false);
+    }
   };
 
   /**
@@ -959,6 +994,69 @@ export default function ClientSignOffPage({
     );
   }
 
+  // Full-screen Google review QR overlay — shared by the "already signed" screen
+  // and the post-signoff thank-you (phase 6). The Team Lead turns the phone to
+  // the client; same code for every client at any rating (no gating).
+  const reviewQrOverlay = showReviewQr ? (
+    <div
+      className="fixed inset-0 z-[70] flex flex-col items-center justify-center px-6 text-center"
+      style={{ backgroundColor: "#FFFFFF" }}
+      role="dialog"
+      aria-modal="true"
+    >
+      <p
+        className="text-[11px] font-bold uppercase tracking-[0.16em] mb-6 [font-family:var(--font-body)]"
+        style={{ color: MUTED }}
+      >
+        Yugo
+      </p>
+      <div className="rounded-2xl bg-white p-5 shadow-[0_8px_40px_rgba(0,0,0,0.12)]">
+        <QRCodeSVG
+          value={googleReviewUrl}
+          size={248}
+          level="M"
+          marginSize={2}
+          fgColor="#1A1A1A"
+          bgColor="#FFFFFF"
+        />
+      </div>
+      <h2
+        className="font-hero text-[26px] font-normal mt-8 mb-2 tracking-tight"
+        style={{ color: WINE }}
+      >
+        Scan to leave a Google review
+      </h2>
+      <p
+        className="text-[13px] max-w-[300px] leading-relaxed [font-family:var(--font-body)]"
+        style={{ color: MUTED }}
+      >
+        Point your camera at the code. It opens our Google review page.
+      </p>
+
+      <div className="mt-10 flex w-full max-w-[320px] flex-col gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            markReviewAsked();
+            setShowReviewQr(false);
+          }}
+          disabled={markingReviewAsked}
+          className={SIGNOFF_SOLID_WINE_CTA}
+        >
+          {reviewAsked ? "Done" : "Mark review asked"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowReviewQr(false)}
+          className="text-[11px] font-bold uppercase tracking-[0.1em] [font-family:var(--font-body)]"
+          style={{ color: MUTED }}
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   if (existing || signoffStickyClosed) {
     return (
       <PageContent className="mx-auto w-full min-w-0 max-w-lg">
@@ -972,6 +1070,13 @@ export default function ClientSignOffPage({
           <p className="mx-auto mb-8 max-w-[280px] text-[14px] leading-relaxed text-[var(--yu3-ink-muted)] [font-family:var(--font-body)]">
             This job has already been signed off.
           </p>
+          <button
+            type="button"
+            onClick={() => setShowReviewQr(true)}
+            className={`${SIGNOFF_SOLID_WINE_CTA} mb-5 max-w-[320px]`}
+          >
+            {reviewAsked ? "Show review QR again" : "Ask for a Google review"}
+          </button>
           <Link
             href={`/crew/dashboard/job/${jobType}/${id}`}
             className={SIGNOFF_BACK_LINK}
@@ -986,6 +1091,7 @@ export default function ClientSignOffPage({
             Back to job
           </Link>
         </div>
+        {reviewQrOverlay}
       </PageContent>
     );
   }
@@ -2030,6 +2136,13 @@ export default function ClientSignOffPage({
                 </p>
                 <button
                   type="button"
+                  onClick={() => setShowReviewQr(true)}
+                  className={`${SIGNOFF_SOLID_WINE_CTA} mb-4`}
+                >
+                  {reviewAsked ? "Show review QR again" : "Ask for a Google review"}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setPhase(5)}
                   className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--yu3-wine)] transition-colors [font-family:var(--font-body)] hover:opacity-80"
                 >
@@ -2184,6 +2297,7 @@ export default function ClientSignOffPage({
           </p>
         )}
       </div>
+      {reviewQrOverlay}
     </main>
   );
 }

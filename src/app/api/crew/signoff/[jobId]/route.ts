@@ -10,6 +10,7 @@ import {
   runDeliveryCompletionFollowUp,
   runMoveCompletionFollowUp,
 } from "@/lib/moves/complete-move-job";
+import { resolveGoogleReviewUrl } from "@/lib/google-review-url";
 
 export async function GET(
   req: NextRequest,
@@ -58,7 +59,7 @@ export async function GET(
 
   const { data } = await admin
     .from("client_sign_offs")
-    .select("id, signed_by, signed_at, all_items_received, condition_accepted, satisfaction_rating, would_recommend, feedback_note, exceptions")
+    .select("id, signed_by, signed_at, all_items_received, condition_accepted, satisfaction_rating, would_recommend, feedback_note, exceptions, review_asked")
     .eq("job_id", entityId)
     .eq("job_type", jobType)
     .maybeSingle();
@@ -97,6 +98,14 @@ export async function GET(
 
   const equipmentQueryFailed = !!(eqErr && isEquipmentRelationUnavailable(eqErr.message));
 
+  // Canonical Google review link for the crew QR (config override → env → default).
+  const { data: grCfg } = await admin
+    .from("platform_config")
+    .select("value")
+    .eq("key", "google_review_url")
+    .maybeSingle();
+  const googleReviewUrl = resolveGoogleReviewUrl(grCfg?.value);
+
   let serviceType: string | null = null;
   if (jobType === "move") {
     const { data: moveMeta } = await admin
@@ -111,6 +120,8 @@ export async function GET(
     ...(data || {}),
     partnerVertical,
     serviceType,
+    googleReviewUrl,
+    reviewAsked: !!(data as { review_asked?: boolean } | null)?.review_asked,
     // Sticky signoff flag — the crew UI trusts this over the
     // client_sign_offs row lookup so a transient read miss cannot
     // re-open the sign-out prompt on a closed job.
@@ -120,6 +131,52 @@ export async function GET(
     equipmentCheckSkippedReason: eqRow?.skip_reason ?? null,
     equipmentTrackingUnavailable: equipmentQueryFailed,
   });
+}
+
+/**
+ * PATCH: record the Team Lead's "Review asked" tick after the client has signed
+ * off (the crew shows the Google review QR, then marks it). Separate from the
+ * sign-off POST so it can be set on the existing row from the QR screen. Never
+ * un-sets, never gates completion; feeds the weekly per-Team-Lead review rate.
+ */
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ jobId: string }> }
+) {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(CREW_COOKIE_NAME)?.value;
+  const payload = token ? verifyCrewToken(token) : null;
+  if (!payload) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { jobId } = await params;
+  const body = await req.json().catch(() => ({}));
+  const jobType = (body.jobType || "move") as "move" | "delivery";
+  if (body.reviewAsked !== true) {
+    return NextResponse.json({ error: "reviewAsked must be true" }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId);
+  const table = jobType === "delivery" ? "deliveries" : "moves";
+  const col = jobType === "delivery" ? "delivery_number" : "move_code";
+  const lookup = admin.from(table).select("id, crew_id");
+  const { data: row } = isUuid
+    ? await lookup.eq("id", jobId).maybeSingle()
+    : await lookup
+        .ilike(col, jobType === "delivery" ? jobId : jobId.replace(/^#/, "").toUpperCase())
+        .maybeSingle();
+  if (!row?.id || (row as { crew_id?: string }).crew_id !== payload.teamId) {
+    return NextResponse.json({ error: "Job not found" }, { status: 404 });
+  }
+  const entityId = row.id as string;
+
+  const { error } = await admin
+    .from("client_sign_offs")
+    .update({ review_asked: true, review_asked_at: new Date().toISOString() })
+    .eq("job_id", entityId)
+    .eq("job_type", jobType);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ ok: true, reviewAsked: true });
 }
 
 export async function POST(
@@ -168,6 +225,10 @@ export async function POST(
   const noDamages = body.noDamages === true;
   const walkthroughCompleted = body.walkthroughCompleted === true;
   const crewConductedProfessionally = body.crewConductedProfessionally === true;
+  // "Review asked" closeout: the Team Lead asks every client for a Google
+  // review at the final walkthrough (QR shown) and ticks this. Recorded for the
+  // weekly per-Team-Lead review-asked rate. Never gates sign-off.
+  const reviewAsked = body.reviewAsked === true || body.review_asked === true;
 
   // New power fields
   const signedLat = typeof body.signedLat === "number" ? body.signedLat : null;
@@ -334,6 +395,8 @@ export async function POST(
       pre_existing_conditions_noted: preExistingConditionsNoted,
       claims_process_explained: claimsProcessExplained,
       photos_reviewed_by_client: photosReviewedByClient,
+      review_asked: reviewAsked,
+      review_asked_at: reviewAsked ? new Date().toISOString() : null,
       damage_report_deadline: damageReportDeadline,
       escalation_triggered: escalationTriggered,
       escalation_reason: escalationReasons.length > 0 ? escalationReasons.join("; ") : null,
@@ -361,8 +424,22 @@ export async function POST(
     typeof satisfactionRating === "number" && satisfactionRating >= 1 && satisfactionRating <= 5
       ? satisfactionRating
       : null;
-  if (jobType === "move" && signoffRating != null) {
-    await admin.from("moves").update({ satisfaction_rating: signoffRating, updated_at: new Date().toISOString() }).eq("id", entityId);
+  // Stamp pod_signed_at on the move so the review cadence anchors its first
+  // touch to the actual sign-off time (15-30 min after), not the admin-entered
+  // completion time. Always set it on sign-off, independent of rating.
+  // NOTE: moves has NO satisfaction_rating column (it lives on client_sign_offs
+  // + proof_of_delivery). Bundling it here made the whole update error out and
+  // silently skip pod_signed_at (the phantom-column gotcha). Stamp pod only.
+  if (jobType === "move") {
+    const podSignedAt = (inserted.signed_at as string) || new Date().toISOString();
+    const { error: podErr } = await admin
+      .from("moves")
+      .update({
+        pod_signed_at: podSignedAt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", entityId);
+    if (podErr) console.error("[signoff] stamp pod_signed_at:", podErr.message);
   }
 
   // Sticky signoff timestamp on the parent delivery row. The crew UI

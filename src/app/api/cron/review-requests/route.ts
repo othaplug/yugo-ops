@@ -5,19 +5,24 @@ import { sendSMS } from "@/lib/sms/sendSMS";
 import { getEmailBaseUrl } from "@/lib/email-base-url";
 import { signReviewToken } from "@/lib/track-token";
 import { isReviewOptedOut } from "@/lib/review/opt-out";
+import { createReviewRequestIfEligible } from "@/lib/review-request-helper";
 
 /**
  * Unified post-move review cadence. One review_requests row per completed move
- * drives three touches, and the public star tap is the gate (4-5 to Google,
- * 1-3 to the private form + admin alert):
+ * drives three touches. Every cadence SMS and email links straight to Google
+ * (/r/<code>, ungated) at any rating — the only star gate lives on the separate
+ * in-portal experience-rating widget, not here:
  *
- *   Touch 1  scheduled_send_at (~3h)  SMS with the tap-gate link, or email if no phone
- *   Touch 2  reminder_send_at (~day 3) email, embedded-star gate
- *   Touch 3  final_send_at (~day 6)    email, final gentle nudge, then STOP
+ *   Touch 1  scheduled_send_at (~20 min after sign-off)  SMS, or email if no phone
+ *   Touch 2  reminder_send_at (~72h)  SMS AND email (skipped once the link is clicked)
+ *   Touch 3  final_send_at (~day 6)   email, final gentle nudge, then STOP
  *
  * A client who has responded (clicked, or left any rating) or permanently opted
- * out gets no further touch. Runs frequently (every ~15 min) so the 3h SMS lands
- * on time. Retired: the old direct-to-Google email in /api/cron/post-move-reviews.
+ * out gets no further touch. Runs every ~15 min so the first SMS lands on time.
+ *
+ * This cron also SWEEPS: any completed move in the recent window with no
+ * review_requests row gets one created (createReviewRequestIfEligible), so a
+ * fire-and-forget miss at completion time self-heals instead of being lost.
  */
 
 type ReviewRow = {
@@ -211,5 +216,44 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, activated, ...results });
+  // ── Sweep: create requests for completed moves that have none ──
+  // createReviewRequestIfEligible is fire-and-forget at completion time, so a
+  // transient failure (or a completion path that didn't run it) can leave a
+  // reachable move with no request and no retry. Sweep the recent window and
+  // create any that are missing; the helper re-checks eligibility (opt-out,
+  // open claim, contact, existing row) so this is safe and idempotent.
+  let swept = 0;
+  const sweepCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const { data: recentCompleted } = await admin
+    .from("moves")
+    .select("id")
+    .eq("status", "completed")
+    .gte("scheduled_date", sweepCutoff)
+    .limit(500);
+  const completedIds = (recentCompleted ?? []).map((m) => m.id as string);
+  if (completedIds.length) {
+    const haveReq = new Set<string>();
+    for (let i = 0; i < completedIds.length; i += 200) {
+      const chunk = completedIds.slice(i, i + 200);
+      const { data: rr } = await admin
+        .from("review_requests")
+        .select("move_id")
+        .in("move_id", chunk);
+      for (const r of rr ?? []) if (r.move_id) haveReq.add(r.move_id as string);
+    }
+    const missing = completedIds.filter((id) => !haveReq.has(id));
+    // Bound per run so a backlog doesn't blow the cron budget; the next run
+    // picks up the rest.
+    for (const moveId of missing.slice(0, 25)) {
+      try {
+        if (await createReviewRequestIfEligible(admin, moveId)) swept++;
+      } catch (e) {
+        results.errors.push(`sweep:${moveId}:${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
+
+  return NextResponse.json({ ok: true, activated, swept, ...results });
 }

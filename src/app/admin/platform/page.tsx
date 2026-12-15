@@ -59,7 +59,7 @@ export default async function PlatformPage() {
       reviewConfigMap.auto_review_requests === "1",
     googleReviewUrl:
       reviewConfigMap.google_review_url ||
-      "https://g.page/r/CU67iDN6TgMIEB0/review/",
+      "https://search.google.com/local/writereview?placeid=ChIJSawTMx3L1IkRTruIM3pOAwg",
     googleReviewCountLabel: reviewConfigMap.google_review_count_label || "",
   };
   const initialDisplayDateFormat = normalizeDisplayDateFormatPreset(

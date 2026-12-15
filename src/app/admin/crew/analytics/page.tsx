@@ -22,7 +22,7 @@ export default async function CrewAnalyticsPage({
     admin.from("crews").select("id, name, members").order("name"),
     admin
       .from("client_sign_offs")
-      .select("job_id, job_type, satisfaction_rating, signed_at")
+      .select("job_id, job_type, satisfaction_rating, signed_at, review_asked")
       .gte("signed_at", from)
       .lte("signed_at", to + "T23:59:59.999Z"),
     admin
@@ -50,8 +50,13 @@ export default async function CrewAnalyticsPage({
       : Promise.resolve({ data: [] }),
   ]);
 
-  const signOffByJob = new Map<string, { rating: number | null }>();
-  signOffs.forEach((s) => signOffByJob.set(`${s.job_id}:${s.job_type}`, { rating: s.satisfaction_rating }));
+  const signOffByJob = new Map<string, { rating: number | null; reviewAsked: boolean }>();
+  signOffs.forEach((s) =>
+    signOffByJob.set(`${s.job_id}:${s.job_type}`, {
+      rating: s.satisfaction_rating,
+      reviewAsked: (s as { review_asked?: boolean }).review_asked === true,
+    }),
+  );
 
   const podRatingByMove = new Map<string, number>();
   (podsMoveRes.data || []).forEach((p) => {
@@ -70,11 +75,11 @@ export default async function CrewAnalyticsPage({
   }
   const byCrew = new Map<
     string,
-    { jobs: number; signOffs: number; totalDuration: number; ratings: number[] }
+    { jobs: number; signOffs: number; reviewAsked: number; totalDuration: number; ratings: number[] }
   >();
 
   crews.forEach((c) => {
-    byCrew.set(c.id, { jobs: 0, signOffs: 0, totalDuration: 0, ratings: [] });
+    byCrew.set(c.id, { jobs: 0, signOffs: 0, reviewAsked: 0, totalDuration: 0, ratings: [] });
   });
 
   countableSessions.forEach((s) => {
@@ -83,6 +88,7 @@ export default async function CrewAnalyticsPage({
     stats.jobs += 1;
     const so = signOffByJob.get(`${s.job_id}:${s.job_type}`);
     if (so) stats.signOffs += 1;
+    if (so?.reviewAsked) stats.reviewAsked += 1;
     const rating = getRating(s.job_id, s.job_type);
     if (rating != null) stats.ratings.push(rating);
     const start = s.started_at ? new Date(s.started_at).getTime() : 0;
@@ -97,12 +103,13 @@ export default async function CrewAnalyticsPage({
   });
 
   const analytics = crews.map((c) => {
-    const stats = byCrew.get(c.id) || { jobs: 0, signOffs: 0, totalDuration: 0, ratings: [] };
+    const stats = byCrew.get(c.id) || { jobs: 0, signOffs: 0, reviewAsked: 0, totalDuration: 0, ratings: [] };
     const avgSatisfaction =
       stats.ratings.length > 0
         ? Math.round((stats.ratings.reduce((a, b) => a + b, 0) / stats.ratings.length) * 10) / 10
         : null;
     const signOffRate = stats.jobs > 0 ? Math.round((stats.signOffs / stats.jobs) * 100) : 0;
+    const reviewAskedRate = stats.jobs > 0 ? Math.round((stats.reviewAsked / stats.jobs) * 100) : 0;
     const avgDuration = stats.jobs > 0 ? Math.round(stats.totalDuration / stats.jobs) : 0;
     return {
       id: c.id,
@@ -111,6 +118,8 @@ export default async function CrewAnalyticsPage({
       jobsCompleted: stats.jobs,
       signOffs: stats.signOffs,
       signOffRate,
+      reviewAsked: stats.reviewAsked,
+      reviewAskedRate,
       avgSatisfaction,
       avgDuration,
     };

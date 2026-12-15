@@ -3,7 +3,7 @@
  * Override with platform_config `google_review_url` or env `GOOGLE_REVIEW_URL`.
  */
 export const DEFAULT_GOOGLE_BUSINESS_REVIEW_URL =
-  "https://g.page/r/CU67iDN6TgMIEB0/review/";
+  "https://search.google.com/local/writereview?placeid=ChIJSawTMx3L1IkRTruIM3pOAwg";
 
 export function resolveGoogleReviewUrl(platformConfigValue?: string | null): string {
   const fromConfig = (platformConfigValue ?? "").trim();

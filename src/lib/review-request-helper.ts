@@ -4,16 +4,16 @@ import { isReviewOptedOut } from "@/lib/review/opt-out";
 import { sendEmail } from "@/lib/email/send";
 import { internalLowSatAlertEmail } from "@/lib/email/lifecycle-templates";
 
-// Unified cadence, measured from move completion (or claim resolution for a
-// held request). No star gate: every ask links straight to Google.
-//   Touch 1  ~3h     SMS
-//   Touch 2  ~72h    SMS AND email
-//   Touch 3  ~day 6  email, then stop
+// Unified cadence, measured from crew sign-off (moves.pod_signed_at) when
+// recorded, else move completion (or claim resolution for a held request).
+//   Touch 1  ~20 min  SMS  (sent right after the crew signs off and leaves)
+//   Touch 2  ~72h     SMS AND email (email only if the link isn't yet clicked)
+//   Touch 3  ~day 6   email, then stop
 // The cadence stops the moment the client clicks the Google link, replies, or
 // opts out. A client with an OPEN damage claim is HELD (not skipped): the row
 // is created with status "held" and the cron starts the cadence once the claim
 // is resolved, clocked from the resolution.
-const TOUCH_1_MS = 3 * 60 * 60 * 1000; //  ~3 hours: crew gone, client settled
+const TOUCH_1_MS = 20 * 60 * 1000; //  ~20 min: crew has signed off and left
 const TOUCH_2_MS = 3 * 24 * 60 * 60 * 1000; //  72 hours: SMS + email
 const TOUCH_3_MS = 6 * 24 * 60 * 60 * 1000; //  day 6: final email, then stop
 
@@ -45,7 +45,7 @@ export async function createReviewRequestIfEligible(
 
   const { data: move } = await supabase
     .from("moves")
-    .select("id, move_code, client_name, client_email, client_phone, tier_selected, status, completed_at, scheduled_date")
+    .select("id, move_code, client_name, client_email, client_phone, tier_selected, status, completed_at, scheduled_date, pod_signed_at")
     .eq("id", moveId)
     .single();
   if (!move || move.status !== "completed") return false;
@@ -119,8 +119,13 @@ export async function createReviewRequestIfEligible(
     return false;
   }
 
-  const completedAt = move.completed_at ? new Date(move.completed_at) : new Date();
-  const t = completedAt.getTime();
+  // Anchor the cadence to the crew sign-off time (pod_signed_at) when recorded,
+  // so Touch 1 lands ~20 min after the crew actually left, not after an admin
+  // marks the move complete (which in Dec ran ~40h late). Fall back to
+  // completed_at, then now.
+  const anchorIso = move.pod_signed_at || move.completed_at || null;
+  const anchor = anchorIso ? new Date(anchorIso) : new Date();
+  const t = anchor.getTime();
 
   // Held requests (open claim) carry no send times; the cron fills them in and
   // flips the row to "pending" once the claim is resolved.

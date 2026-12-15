@@ -9,7 +9,7 @@ interface ExperienceRatingSectionProps {
   token: string;
 }
 
-const FALLBACK_GOOGLE = "https://g.page/r/CU67iDN6TgMIEB0/review/";
+const FALLBACK_GOOGLE = "https://search.google.com/local/writereview?placeid=ChIJSawTMx3L1IkRTruIM3pOAwg";
 
 function safeJson(res: Response): Promise<Record<string, unknown>> {
   return res

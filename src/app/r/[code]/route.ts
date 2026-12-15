@@ -22,7 +22,7 @@ export async function GET(
   const googleUrl =
     (cfg?.value && String(cfg.value).trim()) ||
     process.env.GOOGLE_REVIEW_URL ||
-    "https://g.page/r/CU67iDN6TgMIEB0/review/";
+    "https://search.google.com/local/writereview?placeid=ChIJSawTMx3L1IkRTruIM3pOAwg";
 
   // Log the click so the cadence stops. Never block the redirect on this.
   const { data: rr } = await admin

@@ -41,6 +41,8 @@ export interface CrewAnalyticsItem {
   jobsCompleted: number;
   signOffs: number;
   signOffRate: number;
+  reviewAsked: number;
+  reviewAskedRate: number;
   avgSatisfaction: number | null;
   avgDuration: number;
 }
@@ -345,6 +347,12 @@ export default function CrewAnalyticsClient({
           sorted.reduce((s, a) => s + a.signOffRate, 0) / sorted.length,
         )
       : 0;
+  const avgReviewAsked =
+    sorted.length > 0
+      ? Math.round(
+          sorted.reduce((s, a) => s + (a.reviewAskedRate ?? 0), 0) / sorted.length,
+        )
+      : 0;
   const bestCrew = sorted.length > 0 ? sorted[0] : null;
 
   const currentPreset = RANGE_PRESETS.find((p) => {
@@ -552,7 +560,7 @@ export default function CrewAnalyticsClient({
         <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-[var(--tx2)]/85 mb-4 [font-family:var(--font-body)]">
           Overview
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <SummaryCell
             label="Total Jobs"
             value={String(totalJobs)}
@@ -564,6 +572,7 @@ export default function CrewAnalyticsClient({
             sub={avgSatAll ? "/5 avg" : ""}
           />
           <SummaryCell label="Sign-off Rate" value={`${avgSignOff}%`} />
+          <SummaryCell label="Review Asked" value={`${avgReviewAsked}%`} />
           <SummaryCell
             label="Top Performer"
             value={bestCrew?.name || "No data"}
@@ -589,7 +598,7 @@ export default function CrewAnalyticsClient({
           </div>
           {/* Same grid as rows: rank column + crew + four metrics + chevron */}
           <div
-            className="hidden sm:grid grid-cols-[1.75rem_minmax(0,1fr)_5rem_5rem_5rem_5rem_1.5rem] gap-x-3 items-end px-4 py-2 text-[10px] font-bold tracking-[0.1em] uppercase text-[var(--tx3)]/60 [font-family:var(--font-body)]"
+            className="hidden sm:grid grid-cols-[1.75rem_minmax(0,1fr)_5rem_5rem_5rem_5rem_5rem_1.5rem] gap-x-3 items-end px-4 py-2 text-[10px] font-bold tracking-[0.1em] uppercase text-[var(--tx3)]/60 [font-family:var(--font-body)]"
             role="row"
           >
             {/* Must stay in normal flow — sr-only is position:absolute and breaks grid alignment */}
@@ -598,6 +607,7 @@ export default function CrewAnalyticsClient({
             <span className="text-right tabular-nums">Jobs</span>
             <span className="text-right">Satisfaction</span>
             <span className="text-right">Sign-off</span>
+            <span className="text-right">Reviews</span>
             <span className="text-right">Avg Time</span>
             <span aria-hidden className="block min-h-[1px] w-full" />
           </div>
@@ -619,7 +629,7 @@ export default function CrewAnalyticsClient({
                   key={a.id}
                   type="button"
                   onClick={() => openCrewDetail(a.id)}
-                  className={`group w-full text-left flex sm:grid sm:grid-cols-[1.75rem_minmax(0,1fr)_5rem_5rem_5rem_5rem_1.5rem] sm:gap-x-3 sm:gap-y-2 sm:items-start items-center gap-3 py-3.5 px-4 -mx-1 transition-all hover:bg-[var(--gdim)] cursor-pointer rounded-xl ${rank > 0 ? "border-t border-[var(--brd)]/20" : ""}`}
+                  className={`group w-full text-left flex sm:grid sm:grid-cols-[1.75rem_minmax(0,1fr)_5rem_5rem_5rem_5rem_5rem_1.5rem] sm:gap-x-3 sm:gap-y-2 sm:items-start items-center gap-3 py-3.5 px-4 -mx-1 transition-all hover:bg-[var(--gdim)] cursor-pointer rounded-xl ${rank > 0 ? "border-t border-[var(--brd)]/20" : ""}`}
                 >
                   {/* Rank badge — column 1, spans both rows on desktop */}
                   <div
@@ -651,7 +661,7 @@ export default function CrewAnalyticsClient({
                         )}
                       </div>
                     </div>
-                    <div className="w-full min-w-0 sm:col-start-2 sm:col-end-7 sm:row-start-2 h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
+                    <div className="w-full min-w-0 sm:col-start-2 sm:col-end-8 sm:row-start-2 h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[var(--admin-primary-fill)] transition-all duration-500"
                         style={{ width: `${barW}%` }}
@@ -674,14 +684,19 @@ export default function CrewAnalyticsClient({
                   >
                     {a.signOffRate}%
                   </span>
-                  <span className="hidden sm:block sm:col-start-6 sm:row-start-1 text-right text-[12px] text-[var(--tx3)] tabular-nums self-center">
+                  <span
+                    className={`hidden sm:block sm:col-start-6 sm:row-start-1 text-right text-[12px] font-semibold tabular-nums self-center ${a.reviewAskedRate >= 80 ? "text-[var(--grn)]" : a.reviewAskedRate >= 50 ? "text-[var(--org)]" : "text-[var(--red)]"}`}
+                  >
+                    {a.reviewAskedRate}%
+                  </span>
+                  <span className="hidden sm:block sm:col-start-7 sm:row-start-1 text-right text-[12px] text-[var(--tx3)] tabular-nums self-center">
                     {a.avgDuration > 0 ? `${a.avgDuration}m` : ""}
                   </span>
 
                   {/* Chevron — column 7, spans rows */}
                   <CaretRight
                     weight="regular"
-                    className="hidden sm:block sm:col-start-7 sm:row-span-2 sm:self-center shrink-0 w-4 h-4 text-[var(--tx3)] opacity-0 group-hover:opacity-100 transition-opacity justify-self-end"
+                    className="hidden sm:block sm:col-start-8 sm:row-span-2 sm:self-center shrink-0 w-4 h-4 text-[var(--tx3)] opacity-0 group-hover:opacity-100 transition-opacity justify-self-end"
                     aria-hidden
                   />
 

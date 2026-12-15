@@ -1221,7 +1221,7 @@ function EmailTemplatesSection() {
 
 const DEFAULT_REVIEW_CONFIG: ReviewConfig = {
   autoReviewRequests: true,
-  googleReviewUrl: "https://g.page/r/CU67iDN6TgMIEB0/review/",
+  googleReviewUrl: "https://search.google.com/local/writereview?placeid=ChIJSawTMx3L1IkRTruIM3pOAwg",
   googleReviewCountLabel: "",
 };
 
@@ -2461,7 +2461,7 @@ export default function PlatformSettingsClient({
                 type="url"
                 value={googleReviewUrl}
                 onChange={(e) => setGoogleReviewUrl(e.target.value)}
-                placeholder="https://g.page/r/CU67iDN6TgMIEB0/review/"
+                placeholder="https://search.google.com/local/writereview?placeid=ChIJSawTMx3L1IkRTruIM3pOAwg"
                 className="admin-premium-input w-full"
               />
             </div>
