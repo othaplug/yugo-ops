@@ -275,6 +275,7 @@ export default function ContractSign({
   // Invoice-terms label (defaults to Net 30 only when nothing was threaded, so
   // older callers are unchanged); commercial deposit that holds the dates.
   const invoiceTermsLabel = q.invoiceTermsLabel || "Net 30";
+  const isNetTerm = /^Net\s/i.test(invoiceTermsLabel);
   const invoiceDeposit =
     typeof q.invoiceDepositAmount === "number" && q.invoiceDepositAmount > 0
       ? q.invoiceDepositAmount
@@ -820,7 +821,9 @@ export default function ContractSign({
                 className="text-[12px]"
                 style={{ color: agreementTheme.inkBody }}
               >
-                Balance, invoiced on completion ({invoiceTermsLabel})
+                {isNetTerm
+                  ? `Balance, invoiced on completion (${invoiceTermsLabel})`
+                  : "Balance, due on completion"}
               </span>
               <span
                 className="text-[12px] font-medium tabular-nums"
@@ -852,7 +855,7 @@ export default function ContractSign({
               style={{ color: agreementTheme.inkBody }}
             >
               {invoiceDeposit > 0
-                ? `A deposit of ${fmtPrice(invoiceDeposit)} confirms your dates and is credited to the final invoice. The balance of ${fmtPrice(invoiceBalance)} is invoiced on completion, ${invoiceTermsLabel}. No card charge on this page.`
+                ? `A deposit of ${fmtPrice(invoiceDeposit)} confirms your dates and is credited to the final invoice. The balance of ${fmtPrice(invoiceBalance)} ${isNetTerm ? `is invoiced on completion, ${invoiceTermsLabel}` : "is due on completion"}. No card charge on this page.`
                 : `Total ${fmtPrice(q.grandTotal)} (incl. HST) per quote. Payment per ${invoiceTermsLabel} invoice after confirmation. No card charge on this page.`}
             </p>
           )}

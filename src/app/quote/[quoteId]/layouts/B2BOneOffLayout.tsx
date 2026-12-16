@@ -72,12 +72,20 @@ export default function B2BOneOffLayout({
   // Reflect the invoice terms the client was actually quoted, not a hardcoded
   // "Net 30" (a net-15 quote used to read as Net 30 on the client view).
   const invoiceTermsRaw = str("b2b_invoice_terms");
+  const isNetTerm =
+    invoiceTermsRaw === "net_15" || invoiceTermsRaw === "net_30";
   const invoiceTermsPhrase =
     invoiceTermsRaw === "net_15"
       ? "Net 15"
       : invoiceTermsRaw === "net_30"
         ? "Net 30"
         : "Due on completion";
+  // Balance-timing clause used in the deposit copy. Net terms read "invoiced on
+  // completion, Net 15"; a non-net quote simply reads "due on completion" (no
+  // awkward "on completion, Due on completion" doubling).
+  const balanceClause = isNetTerm
+    ? `invoiced on completion, ${invoiceTermsPhrase}`
+    : "due on completion";
   // All route stops (a B2B quote can have multiple pickups via b2b_stops) and
   // the delivery time frame, both previously dropped from the client view.
   const pickupStops = pickupLocationsFromQuote(f, quote.from_address, quote.from_access);
@@ -431,7 +439,7 @@ export default function B2BOneOffLayout({
               <span className="tabular-nums">{fmtPrice(depositAmount)}</span>
             </div>
             <div className="flex justify-between py-0.5">
-              <span>Balance on completion</span>
+              <span>{isNetTerm ? "Balance on completion" : "Balance due on completion"}</span>
               <span className="tabular-nums">{fmtPrice(balanceDue)}</span>
             </div>
           </div>
@@ -458,7 +466,7 @@ export default function B2BOneOffLayout({
         >
           {payInvoice
             ? hasDeposit
-              ? `A ${depositPct}% deposit (${fmtPrice(depositAmount)}) confirms your dates and is credited to the final invoice. Balance invoiced on completion, ${invoiceTermsPhrase}.`
+              ? `A ${depositPct}% deposit (${fmtPrice(depositAmount)}) confirms your dates and is credited to the final invoice. Balance ${balanceClause}.`
               : `${invoiceTermsPhrase} on your approved partner account. No card required at booking.`
             : "Full payment at booking confirms your delivery."}
         </p>

@@ -196,22 +196,26 @@ export function buildNonBinAgreementSections(p: NonBinAgreementBuildParams): { t
   } = p;
 
   const invoiceTermsLabel = p.invoiceTermsLabel || "Net 30";
+  const isNetTerm = /^Net\s/i.test(invoiceTermsLabel);
   const invoiceDeposit =
     typeof p.invoiceDepositAmount === "number" && p.invoiceDepositAmount > 0
       ? p.invoiceDepositAmount
       : 0;
   const invoiceBalance = Math.max(0, grandTotal - invoiceDeposit);
+  const balanceClause = isNetTerm
+    ? `is invoiced on completion, ${invoiceTermsLabel}`
+    : "is due on completion";
 
   const paymentBody = b2bNet30Invoice
     ? invoiceDeposit > 0
-      ? `A deposit of ${fmtPrice(invoiceDeposit)} confirms your dates and is credited to the final invoice. The remaining balance of ${fmtPrice(invoiceBalance)} is invoiced on completion, ${invoiceTermsLabel}; no card is taken through this step unless you direct otherwise in writing.`
+      ? `A deposit of ${fmtPrice(invoiceDeposit)} confirms your dates and is credited to the final invoice. The remaining balance of ${fmtPrice(invoiceBalance)} ${balanceClause}; no card is taken through this step unless you direct otherwise in writing.`
       : `Your booking is confirmed on ${invoiceTermsLabel} invoice terms. The total we quoted (${fmtPrice(grandTotal)} incl. HST) will appear on your invoice; no card is taken through this step unless you direct otherwise in writing.`
     : paidInFullAtBooking
       ? `The full investment of ${fmtPrice(grandTotal)} (incl. HST) is due when you complete checkout after signing. Nothing further is owed on this quoted scope unless you approve a change in writing. We will charge the card you provide.`
       : `A deposit of ${fmtPrice(deposit)} secures your date when you complete booking after signing. The remaining balance of ${fmtPrice(balance)} is due ${balanceDue}. We will charge the card you provide according to these terms.`;
 
   const authBody = b2bNet30Invoice
-    ? `You agree to remit the invoiced amounts from ${companyLegalName}, within the ${invoiceTermsLabel} terms on your quote. Any late fees or collection steps follow the commercial policy already shared with your account.`
+    ? `You agree to remit the invoiced amounts from ${companyLegalName}${isNetTerm ? `, within the ${invoiceTermsLabel} terms on your quote` : ", due on completion of the work"}. Any late fees or collection steps follow the commercial policy already shared with your account.`
     : `I authorize ${companyLegalName} to keep my payment card on file through Square's secure, PCI-compliant vault and to charge the balance according to the payment terms above. Nothing further is charged without your prior approval.`;
 
   const scopeNoun = p.isLogisticsDelivery ? "delivery" : p.serviceType === "labour_only" ? "labour" : "move";

@@ -1480,14 +1480,19 @@ function b2bOneOffTemplate(d: QuoteTemplateData): string {
   // "or Net 30" unconditionally \u2014 it misrepresents the terms for one-offs.
   const payInvoice = d.b2bPaymentMethod === "invoice";
   const invoiceTermsRaw = String(d.b2bInvoiceTerms ?? "").trim();
+  const isNetTerm = invoiceTermsRaw === "net_15" || invoiceTermsRaw === "net_30";
   const invoiceTermsPhrase =
     invoiceTermsRaw === "net_15"
       ? "Net 15"
       : invoiceTermsRaw === "net_30"
         ? "Net 30"
         : "Due on completion";
+  // Net terms read "Net 15 on your approved partner account"; a non-net invoice
+  // quote (deposit + balance on completion) must not claim partner credit.
   const paymentLine = payInvoice
-    ? `${invoiceTermsPhrase} on your approved partner account`
+    ? isNetTerm
+      ? `${invoiceTermsPhrase} on your approved partner account`
+      : "Deposit to confirm, balance due on completion"
     : "Full payment at booking";
 
   // Clean header: the recipient leads in serif, the service is a light one-line

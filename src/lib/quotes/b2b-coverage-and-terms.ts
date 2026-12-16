@@ -101,7 +101,7 @@ export const B2B_TERMS_SHORT: { title: string; body: string }[] = [
   },
   {
     title: "Pricing and payment",
-    body: "Prices are in Canadian dollars and exclude HST, shown separately on your invoice. Invoice terms are available to approved Yugo partner accounts only. All other bookings are payable in full at confirmation.",
+    body: "Prices are in Canadian dollars and exclude HST, shown separately on your invoice. The deposit and balance terms that apply to this booking are shown with the price above.",
   },
   {
     title: "Coverage and declared value",
