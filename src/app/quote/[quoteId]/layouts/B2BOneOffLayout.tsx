@@ -127,6 +127,21 @@ export default function B2BOneOffLayout({
   const displayTax = Math.round(displayPrice * TAX_RATE);
   const displayTotal = displayPrice + displayTax;
 
+  // Deposit split: some B2B projects (e.g. a multi-day install) take a deposit
+  // to hold the dates with the balance invoiced on completion. Only shown when a
+  // deposit is actually set, so single-invoice B2B quotes are unaffected.
+  const depositAmount =
+    typeof (quote as { deposit_amount?: number | null }).deposit_amount ===
+    "number"
+      ? ((quote as { deposit_amount?: number | null }).deposit_amount as number)
+      : 0;
+  const hasDeposit = payInvoice && depositAmount > 0;
+  const depositPct =
+    hasDeposit && displayPrice > 0
+      ? Math.round((depositAmount / displayPrice) * 100)
+      : 0;
+  const balanceDue = displayTotal - depositAmount;
+
   return (
     <section className="mb-10 space-y-5">
       {/* ── Letterhead: who it is for, who it is from ── */}
@@ -403,9 +418,26 @@ export default function B2BOneOffLayout({
         <p className="font-hero text-[36px] md:text-[42px]" style={{ color: WINE }}>
           {fmtPrice(displayPrice)}
         </p>
-        <p className="text-[12px] mt-1 mb-5 font-medium" style={{ color: `${FOREST}C9` }}>
+        <p className="text-[12px] mt-1 font-medium" style={{ color: `${FOREST}C9` }}>
           +{fmtPrice(displayTax)} HST &middot; Total {fmtPrice(displayTotal)}
         </p>
+        {hasDeposit ? (
+          <div
+            className="text-[12px] mt-4 mb-5 max-w-xs mx-auto pt-3 border-t"
+            style={{ borderColor: "#E2DDD5", color: FOREST_BODY }}
+          >
+            <div className="flex justify-between py-0.5">
+              <span>Deposit to confirm ({depositPct}%)</span>
+              <span className="tabular-nums">{fmtPrice(depositAmount)}</span>
+            </div>
+            <div className="flex justify-between py-0.5">
+              <span>Balance on completion</span>
+              <span className="tabular-nums">{fmtPrice(balanceDue)}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-5" />
+        )}
         <button
           type="button"
           onClick={onConfirm}
@@ -425,7 +457,9 @@ export default function B2BOneOffLayout({
           style={{ color: `${FOREST}C4` }}
         >
           {payInvoice
-            ? `${invoiceTermsPhrase} on your approved partner account. No card required at booking.`
+            ? hasDeposit
+              ? `A ${depositPct}% deposit (${fmtPrice(depositAmount)}) confirms your dates and is credited to the final invoice. Balance invoiced on completion, ${invoiceTermsPhrase}.`
+              : `${invoiceTermsPhrase} on your approved partner account. No card required at booking.`
             : "Full payment at booking confirms your delivery."}
         </p>
       </div>
