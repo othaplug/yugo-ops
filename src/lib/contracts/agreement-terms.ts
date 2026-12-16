@@ -20,6 +20,10 @@ export type NonBinAgreementBuildParams = {
   balance: number;
   balanceDue: string;
   cancellation: string;
+  /** Invoice-terms label for the B2B invoice flow; defaults to "Net 30" when absent. */
+  invoiceTermsLabel?: string;
+  /** Commercial deposit that holds dates on an invoice B2B quote (billed, not card-captured). */
+  invoiceDepositAmount?: number;
 };
 
 function normTier(t: string | null | undefined): AgreementResidentialTier | null {
@@ -191,14 +195,23 @@ export function buildNonBinAgreementSections(p: NonBinAgreementBuildParams): { t
     cancellation,
   } = p;
 
+  const invoiceTermsLabel = p.invoiceTermsLabel || "Net 30";
+  const invoiceDeposit =
+    typeof p.invoiceDepositAmount === "number" && p.invoiceDepositAmount > 0
+      ? p.invoiceDepositAmount
+      : 0;
+  const invoiceBalance = Math.max(0, grandTotal - invoiceDeposit);
+
   const paymentBody = b2bNet30Invoice
-    ? `Your booking is confirmed on Net 30 invoice terms. The total we quoted (${fmtPrice(grandTotal)} incl. HST) will appear on your invoice; no card is taken through this step unless you direct otherwise in writing.`
+    ? invoiceDeposit > 0
+      ? `A deposit of ${fmtPrice(invoiceDeposit)} confirms your dates and is credited to the final invoice. The remaining balance of ${fmtPrice(invoiceBalance)} is invoiced on completion, ${invoiceTermsLabel}; no card is taken through this step unless you direct otherwise in writing.`
+      : `Your booking is confirmed on ${invoiceTermsLabel} invoice terms. The total we quoted (${fmtPrice(grandTotal)} incl. HST) will appear on your invoice; no card is taken through this step unless you direct otherwise in writing.`
     : paidInFullAtBooking
       ? `The full investment of ${fmtPrice(grandTotal)} (incl. HST) is due when you complete checkout after signing. Nothing further is owed on this quoted scope unless you approve a change in writing. We will charge the card you provide.`
       : `A deposit of ${fmtPrice(deposit)} secures your date when you complete booking after signing. The remaining balance of ${fmtPrice(balance)} is due ${balanceDue}. We will charge the card you provide according to these terms.`;
 
   const authBody = b2bNet30Invoice
-    ? `You agree to remit the quoted total on the invoice from ${companyLegalName}, within the Net 30 terms on your quote. Any late fees or collection steps follow the commercial policy already shared with your account.`
+    ? `You agree to remit the invoiced amounts from ${companyLegalName}, within the ${invoiceTermsLabel} terms on your quote. Any late fees or collection steps follow the commercial policy already shared with your account.`
     : `I authorize ${companyLegalName} to keep my payment card on file through Square's secure, PCI-compliant vault and to charge the balance according to the payment terms above. Nothing further is charged without your prior approval.`;
 
   const scopeNoun = p.isLogisticsDelivery ? "delivery" : p.serviceType === "labour_only" ? "labour" : "move";

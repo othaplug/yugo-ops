@@ -1745,11 +1745,30 @@ export default function QuotePageClient({
         : {}),
       ...(quote.service_type === "b2b_oneoff" ||
       quote.service_type === "b2b_delivery"
-        ? {
-            b2bNet30Invoice:
-              (quote.factors_applied as Record<string, unknown> | null)
-                ?.b2b_payment_method === "invoice",
-          }
+        ? (() => {
+            const fa = quote.factors_applied as Record<string, unknown> | null;
+            const termsRaw = String(fa?.b2b_invoice_terms || "").trim();
+            const termsLabel =
+              termsRaw === "net_15"
+                ? "Net 15"
+                : termsRaw === "net_30"
+                  ? "Net 30"
+                  : "Due on completion";
+            const depAmt =
+              typeof (quote as { deposit_amount?: number | null })
+                .deposit_amount === "number"
+                ? ((quote as { deposit_amount?: number | null })
+                    .deposit_amount as number)
+                : 0;
+            return {
+              b2bNet30Invoice: fa?.b2b_payment_method === "invoice",
+              invoiceTermsLabel: termsLabel,
+              // Commercial deposit that holds dates / is credited to the final
+              // invoice (billed, not card-captured). Distinct from `deposit`
+              // (amount at booking = 0 for invoice B2B).
+              invoiceDepositAmount: depAmt > 0 ? depAmt : 0,
+            };
+          })()
         : {}),
     };
   }, [

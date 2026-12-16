@@ -92,6 +92,10 @@ export interface ContractQuoteData {
   dropoffStops?: { address: string; accessLine: string | null }[];
   /** B2B quote settled on Net invoice — no card deposit in this flow */
   b2bNet30Invoice?: boolean;
+  /** Invoice-terms label for the B2B invoice flow ("Net 15" / "Net 30" / "Due on completion"). */
+  invoiceTermsLabel?: string;
+  /** Commercial deposit that holds dates on an invoice B2B quote (billed, not card-captured). */
+  invoiceDepositAmount?: number;
   /** Residential tier when `serviceType` is `local_move` (tailors agreement copy). */
   residentialTier?: string | null;
 }
@@ -268,6 +272,14 @@ export default function ContractSign({
   );
   const br = q.binRentalSchedule;
   const b2bNet30Invoice = Boolean(q.b2bNet30Invoice);
+  // Invoice-terms label (defaults to Net 30 only when nothing was threaded, so
+  // older callers are unchanged); commercial deposit that holds the dates.
+  const invoiceTermsLabel = q.invoiceTermsLabel || "Net 30";
+  const invoiceDeposit =
+    typeof q.invoiceDepositAmount === "number" && q.invoiceDepositAmount > 0
+      ? q.invoiceDepositAmount
+      : 0;
+  const invoiceBalance = Math.max(0, q.grandTotal - invoiceDeposit);
   const paidInFullAtBooking =
     !b2bNet30Invoice && q.grandTotal > 0 && balance <= 0.005;
   const agreementMeta =
@@ -554,6 +566,8 @@ export default function ContractSign({
           balance,
           balanceDue,
           cancellation,
+          invoiceTermsLabel,
+          invoiceDepositAmount: invoiceDeposit,
         })
   ).map((section, idx) => (
     <div key={idx}>
@@ -778,7 +792,9 @@ export default function ContractSign({
               style={{ color: agreementTheme.ink }}
             >
               {b2bNet30Invoice
-                ? "Invoice (Net 30)"
+                ? invoiceDeposit > 0
+                  ? "Deposit to confirm"
+                  : `Invoice (${invoiceTermsLabel})`
                 : paidInFullAtBooking
                   ? isBinRental
                     ? "Total due at booking"
@@ -791,13 +807,29 @@ export default function ContractSign({
             >
               {fmtPrice(
                 b2bNet30Invoice
-                  ? 0
+                  ? invoiceDeposit
                   : paidInFullAtBooking
                     ? q.grandTotal
                     : q.deposit,
               )}
             </span>
           </div>
+          {b2bNet30Invoice && invoiceDeposit > 0 && (
+            <div className="flex justify-between items-baseline gap-4 pt-1">
+              <span
+                className="text-[12px]"
+                style={{ color: agreementTheme.inkBody }}
+              >
+                Balance, invoiced on completion ({invoiceTermsLabel})
+              </span>
+              <span
+                className="text-[12px] font-medium tabular-nums"
+                style={{ color: agreementTheme.ink }}
+              >
+                {fmtPrice(invoiceBalance)}
+              </span>
+            </div>
+          )}
           {!paidInFullAtBooking && !b2bNet30Invoice && (
             <div className="flex justify-between items-baseline gap-4 pt-1">
               <span
@@ -819,8 +851,9 @@ export default function ContractSign({
               className="text-[11px] leading-relaxed pt-1"
               style={{ color: agreementTheme.inkBody }}
             >
-              Total {fmtPrice(q.grandTotal)} (incl. HST) per quote. Payment per
-              Net 30 invoice after confirmation. No card charge on this page.
+              {invoiceDeposit > 0
+                ? `A deposit of ${fmtPrice(invoiceDeposit)} confirms your dates and is credited to the final invoice. The balance of ${fmtPrice(invoiceBalance)} is invoiced on completion, ${invoiceTermsLabel}. No card charge on this page.`
+                : `Total ${fmtPrice(q.grandTotal)} (incl. HST) per quote. Payment per ${invoiceTermsLabel} invoice after confirmation. No card charge on this page.`}
             </p>
           )}
           {paidInFullAtBooking && isBinRental && (
