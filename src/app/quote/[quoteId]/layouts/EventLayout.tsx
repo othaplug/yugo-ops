@@ -446,7 +446,7 @@ export default function EventLayout({
             <p className="text-[10px] mt-2.5" style={{ color: C.muted }}>
               {paidInFull
                 ? "Paid in full at booking · No balance due"
-                : `${fmtPrice(dueToday)} deposit today · ${fmtPrice(balanceDue)} balance before your event`}
+                : `${fmtPrice(dueToday)} deposit today · ${fmtPrice(balanceDue)} balance due 48 hours before your event`}
             </p>
           </div>
         </div>
